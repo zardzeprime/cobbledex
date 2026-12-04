@@ -4,12 +4,20 @@ import type { PokemonType } from '../types/pokemon';
 interface TypeBadgeProps {
   type: PokemonType;
   size?: 'sm' | 'md' | 'lg';
+  labelPrefix?: string;
   multiplier?: string;
   onClick?: () => void;
   title?: string;
 }
 
-export function TypeBadge({ type, size = 'md', multiplier, onClick, title }: TypeBadgeProps) {
+export function TypeBadge({
+  type,
+  size = 'md',
+  labelPrefix,
+  multiplier,
+  onClick,
+  title
+}: TypeBadgeProps) {
   const meta = TYPE_META[type];
   if (!meta) return null;
 
@@ -20,19 +28,20 @@ export function TypeBadge({ type, size = 'md', multiplier, onClick, title }: Typ
   };
 
   const cls = `type-badge${size === 'sm' ? ' sm' : size === 'lg' ? ' lg' : ''}`;
+  const label = labelPrefix ? `${labelPrefix} ${meta.pt}` : meta.pt;
 
   if (onClick) {
     return (
-      <button type="button" className={cls} style={style} onClick={onClick} title={title || meta.pt}>
-        <span>{meta.pt}</span>
+      <button type="button" className={cls} style={style} onClick={onClick} title={title || label}>
+        <span>{label}</span>
         {multiplier && <span className="mono">{multiplier}</span>}
       </button>
     );
   }
 
   return (
-    <span className={cls} style={style} title={title || meta.pt}>
-      <span>{meta.pt}</span>
+    <span className={cls} style={style} title={title || label}>
+      <span>{label}</span>
       {multiplier && <span className="mono">{multiplier}</span>}
     </span>
   );

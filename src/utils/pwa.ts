@@ -25,6 +25,22 @@ export function triggerOfflinePrecache(): boolean {
   return true;
 }
 
+export function checkOfflineStatus(): void {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  const controller = navigator.serviceWorker.controller || swRegistration?.active;
+  if (controller) {
+    controller.postMessage({ type: 'CHECK_OFFLINE_STATUS' });
+  } else {
+    navigator.serviceWorker.ready
+      .then((reg) => {
+        (navigator.serviceWorker.controller || reg.active)?.postMessage({
+          type: 'CHECK_OFFLINE_STATUS'
+        });
+      })
+      .catch(() => {});
+  }
+}
+
 export function isRunningStandalone(): boolean {
   if (typeof window === 'undefined') return false;
   return (

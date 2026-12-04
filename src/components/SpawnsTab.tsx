@@ -12,99 +12,129 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import type { PokemonDetail } from '../types/pokemon';
-import { copyToClipboard, getRarityInfo } from '../utils/formatters';
+import { RARITY_META } from '../utils/variantHelpers';
 
 interface SpawnsTabProps {
   pokemon: PokemonDetail;
-  onFilterBiome: (biomeName: string) => void;
+  onNotify: (msg: string) => void;
 }
 
-export function SpawnsTab({ pokemon, onFilterBiome }: SpawnsTabProps) {
+function getRarityMeta(bucket: string) {
+  const b = (bucket || '').toLowerCase();
+  if (b.includes('ultra')) return RARITY_META['ultra-rare'];
+  if (b.includes('uncommon')) return RARITY_META.uncommon;
+  if (b.includes('rare')) return RARITY_META.rare;
+  return RARITY_META.common;
+}
+
+export function SpawnsTab({ pokemon, onNotify }: SpawnsTabProps) {
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
 
-  const handleCopy = async (cmd: string) => {
-    const ok = await copyToClipboard(cmd);
-    if (ok) {
+  const handleCopyCommand = async (cmd: string) => {
+    try {
+      await navigator.clipboard.writeText(cmd);
       setCopiedCmd(cmd);
+      onNotify(`Comando copiado: ${cmd}`);
       setTimeout(() => setCopiedCmd((cur) => (cur === cmd ? null : cur)), 2000);
+    } catch {
+      onNotify('Não foi possível copiar o comando automaticamente.');
     }
   };
 
   const cv = pokemon.cobbleverseSpawn;
-  const cvRarity = cv?.rarity ? getRarityInfo(cv.rarity) : null;
+  const cvRarity = cv?.rarity ? getRarityMeta(cv.rarity) : null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Cobbleverse Official Reference Card */}
+      {/* Cobbleverse Official Modpack Reference */}
       {cv && (
-        <div className="section-card">
-          <div className="section-head">
-            <h2 className="section-title">
-              <Sparkles size={18} color="var(--accent-2)" />
-              Cobbleverse — Referência Oficial do Modpack
+        <div className="cv-banner">
+          <div className="panel-header">
+            <h2 className="panel-title">
+              <Sparkles size={18} style={{ color: 'var(--accent-2)' }} />
+              Cobbleverse — Tabela Oficial do Modpack
             </h2>
-            {cvRarity && (
-              <span className={`rarity-dot rarity-${cvRarity.tier}`}>{cvRarity.label}</span>
-            )}
+            {cvRarity && <span className={`rarity-pill ${cvRarity.cls}`}>{cvRarity.label}</span>}
           </div>
 
           <div className="comp-summary-grid">
-            <div className="comp-box">
-              <span className="comp-box-label">Biomas / Local no Cobbleverse</span>
-              <span className="comp-box-val">{cv.spawn || 'Evento / Evolução / Estrutura'}</span>
+            <div className="comp-kpi">
+              <span className="comp-kpi-label">Biomas / Spawn no Cobbleverse</span>
+              <strong style={{ fontSize: '0.9rem' }}>
+                {cv.spawn || 'Estrutura / Evolução / Evento'}
+              </strong>
             </div>
-            <div className="comp-box">
-              <span className="comp-box-label">Fonte do Modelo 3D</span>
-              <span className="comp-box-val">{cv.model || pokemon.modelSource || 'Cobblemon'}</span>
+            <div className="comp-kpi">
+              <span className="comp-kpi-label">Fonte do Modelo 3D</span>
+              <strong style={{ fontSize: '0.9rem' }}>
+                {cv.model || pokemon.modelSource || 'Cobblemon'}
+              </strong>
             </div>
             {cv.condition && (
-              <div className="comp-box">
-                <span className="comp-box-label">Condição Especial</span>
-                <span className="comp-box-val" style={{ fontSize: '0.88rem' }}>
-                  {cv.condition}
-                </span>
+              <div className="comp-kpi">
+                <span className="comp-kpi-label">Condição Específica</span>
+                <strong style={{ fontSize: '0.86rem' }}>{cv.condition}</strong>
               </div>
             )}
             {cv.formsNote && (
-              <div className="comp-box">
-                <span className="comp-box-label">Nota sobre Formas</span>
-                <span className="comp-box-val" style={{ fontSize: '0.88rem' }}>
-                  {cv.formsNote}
-                </span>
+              <div className="comp-kpi">
+                <span className="comp-kpi-label">Observação de Formas</span>
+                <strong style={{ fontSize: '0.86rem' }}>{cv.formsNote}</strong>
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* Cobbleverse Special Walkthrough Guides (Structures, Legendaries, Quests) */}
+      {/* Special Cobbleverse Guides (Structures, Bosses, Legendaries) */}
       {pokemon.cobbleverseGuides.length > 0 && (
-        <div className="section-card">
-          <h2 className="section-title">
-            <Compass size={18} color="var(--accent)" />
-            Guias de Encontro &amp; Estruturas no Cobbleverse
-          </h2>
-          {pokemon.cobbleverseGuides.map((guide, idx) => (
-            <div key={idx} className="guide-card">
+        <div className="panel">
+          <div className="panel-header">
+            <div>
+              <h2 className="panel-title">
+                <Compass size={18} style={{ color: 'var(--warning)' }} />
+                Guias Especiais de Encontro no Cobbleverse
+              </h2>
+              <div className="panel-sub">
+                Passo a passo de estruturas, itens e comandos do modpack
+              </div>
+            </div>
+          </div>
+
+          {pokemon.cobbleverseGuides.map((guide, gIdx) => (
+            <div key={gIdx} className="cv-guide-card">
               <strong style={{ fontSize: '0.96rem' }}>{guide.title}</strong>
-              <ol className="guide-steps">
+              <ol
+                style={{
+                  margin: 0,
+                  paddingLeft: 20,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 5,
+                  fontSize: '0.84rem',
+                  lineHeight: 1.45
+                }}
+              >
                 {guide.steps.map((step, sIdx) => (
                   <li key={sIdx}>{step}</li>
                 ))}
               </ol>
+
               {guide.commands.length > 0 && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {guide.commands.map((cmd) => (
-                    <button
-                      key={cmd}
-                      type="button"
-                      className="cmd-chip mono"
-                      onClick={() => handleCopy(cmd)}
-                      title="Copiar comando para usar no Minecraft"
-                    >
+                    <div key={cmd} className="cmd-box">
                       <span>{cmd}</span>
-                      {copiedCmd === cmd ? <Check size={14} color="var(--accent)" /> : <Copy size={14} />}
-                    </button>
+                      <button
+                        type="button"
+                        className="icon-pill"
+                        style={{ height: 28, padding: '0 9px', fontSize: '0.74rem' }}
+                        onClick={() => handleCopyCommand(cmd)}
+                      >
+                        {copiedCmd === cmd ? <Check size={13} /> : <Copy size={13} />}
+                        <span>{copiedCmd === cmd ? 'Copiado' : 'Copiar'}</span>
+                      </button>
+                    </div>
                   ))}
                 </div>
               )}
@@ -113,92 +143,91 @@ export function SpawnsTab({ pokemon, onFilterBiome }: SpawnsTabProps) {
         </div>
       )}
 
-      {/* Detailed Cobblepedia World Spawn Pool */}
-      <div className="section-card">
-        <div className="section-head">
-          <h2 className="section-title">
-            <Trees size={18} color="var(--accent)" />
-            Spawns Naturais no Minecraft (Cobblepedia)
-          </h2>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            {pokemon.spawns.length} regra(s) de spawn
+      {/* Cobblepedia World Spawn Pool */}
+      <div className="panel">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">
+              <Trees size={18} style={{ color: 'var(--accent)' }} />
+              Spawns Naturais no Minecraft (Estilo Cobblepedia)
+            </h2>
+            <div className="panel-sub">
+              Biomas exatos, raridade, faixa de nível, horário, clima e condições de encontro
+            </div>
+          </div>
+          <span className="mono" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+            {pokemon.spawns.length} regra(s)
           </span>
         </div>
 
         {pokemon.spawns.length === 0 ? (
-          <div className="empty-state" style={{ padding: '24px 16px' }}>
-            <MapPin size={22} />
-            <p style={{ margin: 0, fontWeight: 700, color: 'var(--text)' }}>
-              Sem spawn natural selvagem padrão no Cobblemon.
-            </p>
-            <p style={{ margin: 0, fontSize: '0.84rem' }}>
+          <div className="empty-state" style={{ padding: '26px 16px' }}>
+            <MapPin size={22} style={{ color: 'var(--text-dim)' }} />
+            <strong>Sem spawn selvagem padrão no Cobblemon</strong>
+            <span style={{ fontSize: '0.84rem' }}>
               {cv?.spawn
-                ? `No modpack Cobbleverse, procure em: ${cv.spawn}${cv.condition ? ` (${cv.condition})` : ''}.`
-                : 'Normalmente obtido por evolução, ressurreição de fóssil, evento ou estrutura especial do Cobbleverse.'}
-            </p>
+                ? `No Cobbleverse, procure em: ${cv.spawn}${cv.condition ? ` (${cv.condition})` : ''}.`
+                : 'Obtido por evolução, ressurreição de fóssil, troca, evento ou estrutura exclusiva do Cobbleverse.'}
+            </span>
           </div>
         ) : (
-          <div className="spawn-grid">
+          <div className="spawn-cards-grid">
             {pokemon.spawns.map((sp) => {
-              const r = getRarityInfo(sp.bucket);
+              const r = getRarityMeta(sp.bucket);
               return (
                 <article key={sp.id} className="spawn-card">
                   <div className="spawn-card-head">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <span className={`rarity-dot rarity-${r.tier}`}>{r.label}</span>
-                      {sp.form && <span className="mini-tag regional">{sp.form}</span>}
+                      <span className={`rarity-pill ${r.cls}`}>{r.label}</span>
+                      {sp.form && <span className="tag-badge tag-regional">{sp.form}</span>}
                     </div>
-                    <span className="mono" style={{ fontSize: '0.78rem', fontWeight: 700 }}>
+                    <span className="mono" style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>
                       Nv. {sp.level || '—'} · Peso {sp.weight}
                     </span>
                   </div>
 
-                  <div>
-                    <div className="filter-label" style={{ marginBottom: 5 }}>
-                      Biomas
-                    </div>
-                    <div className="biome-chips">
-                      {sp.biomes.length > 0 ? (
-                        sp.biomes.map((b) => (
-                          <span key={b} className="biome-chip">
-                            {b}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="biome-chip">Qualquer bioma compatível</span>
-                      )}
-                    </div>
+                  <div className="biome-chips">
+                    {sp.biomes.length > 0 ? (
+                      sp.biomes.map((b) => (
+                        <span key={b} className="biome-chip">
+                          {b}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="biome-chip">Bioma compatível</span>
+                    )}
                   </div>
 
                   <div className="spawn-meta-grid">
                     <div className="spawn-meta-item">
-                      <Clock size={14} color="var(--accent-2)" />
-                      <span>
-                        Horário: <strong>{sp.time || 'Qualquer'}</strong>
+                      <span className="spawn-meta-label">
+                        <Clock size={11} style={{ verticalAlign: '-1px', marginRight: 3 }} />
+                        Horário
                       </span>
+                      <span className="spawn-meta-value">{sp.time || 'Qualquer'}</span>
                     </div>
+
                     <div className="spawn-meta-item">
-                      <CloudRain size={14} color="var(--accent-2)" />
-                      <span>
-                        Clima: <strong>{sp.weather || 'Qualquer'}</strong>
+                      <span className="spawn-meta-label">
+                        <CloudRain size={11} style={{ verticalAlign: '-1px', marginRight: 3 }} />
+                        Clima
                       </span>
+                      <span className="spawn-meta-value">{sp.weather || 'Qualquer'}</span>
                     </div>
+
                     <div className="spawn-meta-item" style={{ gridColumn: '1 / -1' }}>
-                      <Layers size={14} color="var(--accent)" />
-                      <span>
-                        Contexto: <strong>{sp.context || 'Solo (Terrestre)'}</strong>
+                      <span className="spawn-meta-label">
+                        <Layers size={11} style={{ verticalAlign: '-1px', marginRight: 3 }} />
+                        Contexto de Encontro
                       </span>
+                      <span className="spawn-meta-value">{sp.context || 'Solo (Terrestre)'}</span>
                     </div>
                   </div>
 
                   {sp.extras.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                      {sp.extras.map((ex, i) => (
-                        <span
-                          key={i}
-                          className="mini-tag"
-                          style={{ textTransform: 'none', fontWeight: 600, fontSize: '0.7rem' }}
-                        >
+                    <div className="biome-chips">
+                      {sp.extras.map((ex, idx) => (
+                        <span key={idx} className="extra-chip">
                           {ex}
                         </span>
                       ))}
@@ -212,8 +241,8 @@ export function SpawnsTab({ pokemon, onFilterBiome }: SpawnsTabProps) {
                         fontSize: '0.68rem',
                         color: 'var(--text-dim)',
                         wordBreak: 'break-all',
-                        borderTop: '1px solid var(--border)',
-                        paddingTop: 6
+                        paddingTop: 6,
+                        borderTop: '1px solid var(--border)'
                       }}
                     >
                       {sp.biomeTags.join(' · ')}
@@ -226,30 +255,21 @@ export function SpawnsTab({ pokemon, onFilterBiome }: SpawnsTabProps) {
         )}
       </div>
 
-      {/* Drops in Cobblemon */}
+      {/* Drops */}
       {pokemon.drops.length > 0 && (
-        <div className="section-card">
-          <div className="section-head">
-            <h2 className="section-title">
-              <Gift size={18} color="var(--gold)" />
-              Drops ao Derrotar / Capturar no Cobblemon
+        <div className="panel">
+          <div className="panel-header">
+            <h2 className="panel-title">
+              <Gift size={18} style={{ color: 'var(--warning)' }} />
+              Drops no Cobblemon
             </h2>
-            <button
-              type="button"
-              className="chip"
-              onClick={() => {
-                const firstBiome = pokemon.spawns[0]?.biomes[0];
-                if (firstBiome) onFilterBiome(firstBiome);
-              }}
-              style={{ display: 'none' }}
-              aria-hidden="true"
-            />
           </div>
+
           <div className="comp-summary-grid">
             {pokemon.drops.map((d, idx) => (
-              <div key={idx} className="comp-box">
-                <span className="comp-box-val">{d.item}</span>
-                <span className="comp-box-sub mono">
+              <div key={idx} className="comp-kpi">
+                <strong style={{ fontSize: '0.9rem' }}>{d.item}</strong>
+                <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                   Qtd: {d.qty} · Chance: {d.chance}
                 </span>
               </div>

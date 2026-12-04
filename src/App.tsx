@@ -41,6 +41,7 @@ import type {
 } from './types/pokemon';
 import {
   type BeforeInstallPromptEvent,
+  checkOfflineStatus,
   isRunningStandalone,
   triggerOfflinePrecache
 } from './utils/pwa';
@@ -135,13 +136,17 @@ export function App() {
     const onOnline = () => setIsOffline(false);
     const onOffline = () => setIsOffline(true);
     const onSwMessage = (e: MessageEvent) => {
-      if (e.data?.type === 'PRECACHE_PROGRESS') {
+      if (e.data?.type === 'OFFLINE_STATUS') {
+        const { cachedCount, total, ready } = e.data;
+        setPrecacheState({ active: false, done: Boolean(ready), completed: cachedCount ?? 0, total: total ?? 13 });
+      } else if (e.data?.type === 'PRECACHE_PROGRESS') {
         const { completed, total } = e.data;
         const done = completed >= total;
         setPrecacheState({ active: !done, done, completed, total });
         if (done) notify('Base completa de 1.025 Pokémon salva para uso offline!');
       }
     };
+    checkOfflineStatus();
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();

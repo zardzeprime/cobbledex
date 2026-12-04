@@ -1,28 +1,25 @@
 import { ArrowRight } from 'lucide-react';
 import type { SpriteMode } from '../data/dataStore';
 import type { EvolutionNode } from '../types/pokemon';
-import { formatDexNum } from '../utils/formatters';
+import { formatDexNum } from '../utils/variantHelpers';
 import { PokemonSprite } from './PokemonSprite';
 
 interface EvolutionTreeProps {
-  roots: EvolutionNode[];
+  trees: EvolutionNode[];
   currentId: number;
-  shiny: boolean;
   spriteMode: SpriteMode;
   onSelectPokemon: (id: number) => void;
 }
 
-function EvoNodeBranch({
+function EvoBranch({
   node,
   currentId,
-  shiny,
   spriteMode,
   onSelectPokemon,
   isRoot
 }: {
   node: EvolutionNode;
   currentId: number;
-  shiny: boolean;
   spriteMode: SpriteMode;
   onSelectPokemon: (id: number) => void;
   isRoot?: boolean;
@@ -30,50 +27,47 @@ function EvoNodeBranch({
   const isCurrent = node.id === currentId;
 
   return (
-    <div className="evo-stage-row">
+    <div className="evo-branch">
       {!isRoot && (
-        <div className="evo-arrow-box">
-          <ArrowRight size={15} color="var(--accent)" />
-          <span>{node.condition || 'Evolução especial'}</span>
-          {node.fromForm && (
-            <span style={{ fontSize: '0.66rem', color: 'var(--accent-2)' }}>
-              De: {node.fromForm}
+        <div className="evo-edge">
+          <div className="evo-cond-pill">
+            <ArrowRight size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+            <span>
+              {node.condition || 'Evolução especial'}
+              {node.fromForm ? ` (${node.fromForm})` : ''}
             </span>
-          )}
+          </div>
         </div>
       )}
 
       <button
         type="button"
-        className={`evo-node-btn${isCurrent ? ' current' : ''}`}
+        className={`evo-node-card${isCurrent ? ' current' : ''}`}
         onClick={() => onSelectPokemon(node.id)}
       >
-        <div className="evo-node-sprite">
-          <PokemonSprite
-            dexId={node.id}
-            name={node.name}
-            cobblemonSlug={node.slug}
-            showdownSlug={node.slug}
-            shiny={shiny}
-            mode={spriteMode}
-            size={56}
-          />
+        <PokemonSprite
+          dexId={node.id}
+          name={node.name}
+          cobblemonSlug={node.slug}
+          showdownSlug={node.slug}
+          mode={spriteMode}
+        />
+        <div style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={{ fontWeight: 700, fontSize: '0.86rem' }}>{node.name}</span>
+          <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-dim)' }}>
+            {formatDexNum(node.id)}
+            {node.formHint ? ` · ${node.formHint}` : ''}
+          </span>
         </div>
-        <span className="evo-node-name">{node.name}</span>
-        <span className="evo-node-sub mono">
-          {formatDexNum(node.id)}
-          {node.formHint ? ` · ${node.formHint}` : ''}
-        </span>
       </button>
 
       {node.children.length > 0 && (
-        <div className="evo-children-col">
+        <div className="evo-children">
           {node.children.map((child, idx) => (
-            <EvoNodeBranch
+            <EvoBranch
               key={`${child.id}-${child.condition || idx}`}
               node={child}
               currentId={currentId}
-              shiny={shiny}
               spriteMode={spriteMode}
               onSelectPokemon={onSelectPokemon}
             />
@@ -85,39 +79,37 @@ function EvoNodeBranch({
 }
 
 export function EvolutionTree({
-  roots,
+  trees,
   currentId,
-  shiny,
   spriteMode,
   onSelectPokemon
 }: EvolutionTreeProps) {
-  if (!roots.length) {
+  if (!trees.length) {
     return (
-      <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-muted)' }}>
+      <div className="panel-sub">
         Este Pokémon não possui linha evolutiva registrada.
-      </p>
+      </div>
     );
   }
 
-  const singleOnly = roots.length === 1 && roots[0].children.length === 0;
+  const isSingleStage = trees.length === 1 && trees[0].children.length === 0;
 
   return (
     <div className="evo-tree">
-      {roots.map((root, idx) => (
-        <EvoNodeBranch
+      {trees.map((root, idx) => (
+        <EvoBranch
           key={`${root.id}-${idx}`}
           node={root}
           currentId={currentId}
-          shiny={shiny}
           spriteMode={spriteMode}
           onSelectPokemon={onSelectPokemon}
           isRoot
         />
       ))}
-      {singleOnly && (
-        <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-dim)' }}>
-          Espécie de estágio único (não evolui para ou de outro Pokémon).
-        </p>
+      {isSingleStage && (
+        <div className="panel-sub">
+          Espécie de estágio único — não evolui para nem de outro Pokémon.
+        </div>
       )}
     </div>
   );
