@@ -1,0 +1,39 @@
+import { TYPE_META } from '../data/typesChart';
+import type { PokemonType } from '../types/pokemon';
+
+interface TypeBadgeProps {
+  type: PokemonType;
+  size?: 'sm' | 'md' | 'lg';
+  multiplier?: string;
+  onClick?: () => void;
+  title?: string;
+}
+
+export function TypeBadge({ type, size = 'md', multiplier, onClick, title }: TypeBadgeProps) {
+  const meta = TYPE_META[type];
+  if (!meta) return null;
+
+  const style = {
+    color: meta.color,
+    background: meta.bg,
+    borderColor: meta.border
+  };
+
+  const cls = `type-badge${size === 'sm' ? ' sm' : size === 'lg' ? ' lg' : ''}`;
+
+  if (onClick) {
+    return (
+      <button type="button" className={cls} style={style} onClick={onClick} title={title || meta.pt}>
+        <span>{meta.pt}</span>
+        {multiplier && <span className="mono">{multiplier}</span>}
+      </button>
+    );
+  }
+
+  return (
+    <span className={cls} style={style} title={title || meta.pt}>
+      <span>{meta.pt}</span>
+      {multiplier && <span className="mono">{multiplier}</span>}
+    </span>
+  );
+}
