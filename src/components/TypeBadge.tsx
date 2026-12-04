@@ -30,19 +30,25 @@ export function TypeBadge({
   const cls = `type-badge${size === 'sm' ? ' sm' : size === 'lg' ? ' lg' : ''}`;
   const label = labelPrefix ? `${labelPrefix} ${meta.pt}` : meta.pt;
 
+  const content = (
+    <>
+      <span className="type-badge-dot" aria-hidden="true" />
+      <span>{label}</span>
+      {multiplier && <span className="mono">{multiplier}</span>}
+    </>
+  );
+
   if (onClick) {
     return (
       <button type="button" className={cls} style={style} onClick={onClick} title={title || label}>
-        <span>{label}</span>
-        {multiplier && <span className="mono">{multiplier}</span>}
+        {content}
       </button>
     );
   }
 
   return (
     <span className={cls} style={style} title={title || label}>
-      <span>{label}</span>
-      {multiplier && <span className="mono">{multiplier}</span>}
+      {content}
     </span>
   );
 }

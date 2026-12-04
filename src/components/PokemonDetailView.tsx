@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  Gem,
   GitBranch,
   MapPin,
   Ruler,
@@ -15,7 +16,7 @@ import {
   Zap
 } from 'lucide-react';
 import type { SpriteMode } from '../data/dataStore';
-import { TYPE_META, computeDefenseMatchups } from '../data/typesChart';
+import { ALL_TYPES, TYPE_META, computeDefenseMatchups } from '../data/typesChart';
 import type {
   AbilitiesDatabase,
   MovesDatabase,
@@ -32,6 +33,7 @@ import { SpawnsTab } from './SpawnsTab';
 import { TypeBadge } from './TypeBadge';
 
 type DetailTab = 'overview' | 'moves' | 'spawns' | 'competitive';
+type StatScaleMode = 'base' | 'lv50' | 'lv100';
 
 interface PokemonDetailViewProps {
   pokemon: PokemonDetail;
@@ -39,9 +41,12 @@ interface PokemonDetailViewProps {
   abilitiesDb: AbilitiesDatabase;
   isFav: boolean;
   spriteMode: SpriteMode;
+  onSpriteModeChange: (mode: SpriteMode) => void;
   onBack: () => void;
   onSelectPokemon: (id: number) => void;
   onToggleFav: (id: number) => void;
+  onFilterType: (type: PokemonType) => void;
+  onFilterBiome: (biome: string) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -62,23 +67,50 @@ function statBarColor(val: number): string {
   return '#38bdf8';
 }
 
+function calcMaxStat(base: number, level: number, isHp: boolean): number {
+  if (isHp) {
+    if (base === 1) return 1;
+    return Math.floor(((2 * base + 31 + 63) * level) / 100) + level + 10;
+  }
+  return Math.floor((Math.floor(((2 * base + 31 + 63) * level) / 100) + 5) * 1.1);
+}
+
+function formatGender(maleRatio: number): string {
+  if (maleRatio < 0) return 'Sem gênero';
+  const male = Math.round(maleRatio * 1000) / 10;
+  const female = Math.round((100 - male) * 10) / 10;
+  return `♂ ${male}% / ♀ ${female}%`;
+}
+
+function getBstTier(bst: number): { label: string; color: string } {
+  if (bst >= 600) return { label: 'Elite / Uber', color: '#38bdf8' };
+  if (bst >= 520) return { label: 'Competitivo Alto', color: '#34d399' };
+  if (bst >= 440) return { label: 'Sólido', color: '#facc15' };
+  return { label: 'Estágio Inicial', color: '#94a3b8' };
+}
+
 export function PokemonDetailView({
   pokemon,
   movesDb,
   abilitiesDb,
   isFav,
   spriteMode,
+  onSpriteModeChange,
   onBack,
   onSelectPokemon,
   onToggleFav,
+  onFilterType,
+  onFilterBiome,
   onNotify
 }: PokemonDetailViewProps) {
   const variants = useMemo(() => buildVariantsList(pokemon), [pokemon]);
   const [selectedVariantKey, setSelectedVariantKey] = useState('base');
   const [isShiny, setIsShiny] = useState(false);
   const [activeTab, setActiveTab] = useState<DetailTab>('overview');
+  const [statMode, setStatMode] = useState<StatScaleMode>('base');
   const [previewTera, setPreviewTera] = useState<PokemonType | null>(null);
   const [selectedAbilityId, setSelectedAbilityId] = useState<string | undefined>(undefined);
+  const [showNeutralTypes, setShowNeutralTypes] = useState(false);
   const [spriteSource, setSpriteSource] = useState<string>('Cobblemon');
 
   useEffect(() => {
@@ -86,7 +118,37 @@ export function PokemonDetailView({
     setIsShiny(false);
     setPreviewTera(null);
     setSelectedAbilityId(undefined);
+    setShowNeutralTypes(false);
   }, [pokemon.id]);
+
+  // Tactical keyboard shortcuts (Left/Right nav, 1-4 tabs, S for Shiny)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+      if (e.key === 'ArrowLeft' && pokemon.id > 1) {
+        e.preventDefault();
+        onSelectPokemon(pokemon.id - 1);
+      } else if (e.key === 'ArrowRight' && pokemon.id < 1025) {
+        e.preventDefault();
+        onSelectPokemon(pokemon.id + 1);
+      } else if (e.key === '1') {
+        setActiveTab('overview');
+      } else if (e.key === '2') {
+        setActiveTab('moves');
+      } else if (e.key === '3') {
+        setActiveTab('spawns');
+      } else if (e.key === '4') {
+        setActiveTab('competitive');
+      } else if (e.key.toLowerCase() === 's') {
+        setIsShiny((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pokemon.id, onSelectPokemon]);
 
   const variant = useMemo(
     () => variants.find((v) => v.key === selectedVariantKey) || variants[0],
@@ -110,6 +172,7 @@ export function PokemonDetailView({
   const regionalVariants = variants.filter((v) => v.category === 'regional');
   const megaVariants = variants.filter((v) => v.category === 'mega');
   const specialVariants = variants.filter((v) => v.category === 'special' || v.category === 'gmax');
+  const hasAlternateForms = regionalVariants.length + megaVariants.length + specialVariants.length > 0;
 
   const totalMoves =
     variant.moves.levelUp.length +
@@ -145,12 +208,19 @@ export function PokemonDetailView({
     )
     .join(', ');
 
+  const bstTier = getBstTier(variant.bst);
+  const weakCount = matchups.quadWeak.length + matchups.weak.length;
+  const resistCount = matchups.resist.length + matchups.quadResist.length;
+  const maxRefMeters = Math.max(variant.maxM, 2.2);
+
   return (
     <div className="detail-page">
+      {/* Top Breadcrumb & Quick Navigation Bar */}
       <div className="detail-nav">
         <button type="button" className="icon-pill" onClick={onBack}>
-          <ArrowLeft size={16} />
-          <span>Voltar à Pokédex</span>
+          <ArrowLeft size={15} />
+          <span>Pokédex</span>
+          <span className="kbd-hint">Esc</span>
         </button>
 
         <div className="detail-nav-group">
@@ -159,9 +229,9 @@ export function PokemonDetailView({
               type="button"
               className="icon-pill"
               onClick={() => onSelectPokemon(pokemon.id - 1)}
-              title="Pokémon Anterior"
+              title="Pokémon Anterior (Tecla ←)"
             >
-              <ChevronLeft size={16} />
+              <ChevronLeft size={15} />
               <span className="mono">{formatDexNum(pokemon.id - 1)}</span>
             </button>
           )}
@@ -170,36 +240,39 @@ export function PokemonDetailView({
               type="button"
               className="icon-pill"
               onClick={() => onSelectPokemon(pokemon.id + 1)}
-              title="Próximo Pokémon"
+              title="Próximo Pokémon (Tecla →)"
             >
               <span className="mono">{formatDexNum(pokemon.id + 1)}</span>
-              <ChevronRight size={16} />
+              <ChevronRight size={15} />
             </button>
           )}
           <button
             type="button"
             className={`icon-pill ${isFav ? 'active' : ''}`}
             onClick={() => onToggleFav(pokemon.id)}
+            title={isFav ? 'Remover dos favoritos' : 'Favoritar Pokémon'}
           >
-            <Star size={15} fill={isFav ? 'currentColor' : 'none'} />
+            <Star size={14} fill={isFav ? 'currentColor' : 'none'} />
             <span className="hide-sm">{isFav ? 'Favoritado' : 'Favoritar'}</span>
           </button>
-          <button type="button" className="icon-pill" onClick={handleShare} title="Compartilhar">
-            <Share2 size={15} />
+          <button type="button" className="icon-pill icon-only" onClick={handleShare} title="Compartilhar link">
+            <Share2 size={14} />
           </button>
         </div>
       </div>
 
+      {/* Hero Specimen Card */}
       <section className="hero-card">
         <div
           className="hero-glow"
           style={{
-            background: `radial-gradient(circle at 18% 20%, ${primaryColor}, transparent 55%), radial-gradient(circle at 85% 80%, ${secondaryColor}, transparent 55%)`
+            background: `radial-gradient(circle at 14% 18%, ${primaryColor}, transparent 54%), radial-gradient(circle at 86% 82%, ${secondaryColor}, transparent 54%)`
           }}
         />
 
         <div className="hero-grid">
-          <div className="hero-visual">
+          {/* Left: Specimen Display Frame */}
+          <div className={`hero-visual${isShiny ? ' is-shiny' : ''}`}>
             <div className="hero-sprite-stage">
               <PokemonSprite
                 dexId={pokemon.id}
@@ -215,25 +288,53 @@ export function PokemonDetailView({
               />
               {isShiny && (
                 <span className="shiny-sparkle-badge">
-                  <Sparkles size={12} />
+                  <Sparkles size={11} />
                   SHINY
                 </span>
               )}
             </div>
 
-            <span className="sprite-source-tag">
-              Sprite: <strong>{spriteSource}</strong>
-              {isShiny ? ' (Shiny)' : ''}
-            </span>
+            <div className="sprite-source-row">
+              <span className={`sprite-source-tag${spriteSource === 'Cobblemon' ? ' cobblemon' : ''}`}>
+                Fonte: <strong>{spriteSource}</strong>
+                {isShiny ? ' · Shiny' : ''}
+              </span>
+
+              <div className="segmented" role="group" aria-label="Alternar render do sprite">
+                <button
+                  type="button"
+                  className={`seg-btn${spriteMode === 'cobblemon' ? ' active accent' : ''}`}
+                  onClick={() => onSpriteModeChange('cobblemon')}
+                >
+                  Cobblemon
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn${spriteMode === 'official' ? ' active accent' : ''}`}
+                  onClick={() => onSpriteModeChange('official')}
+                >
+                  Oficial
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn${spriteMode === 'pixel' ? ' active accent' : ''}`}
+                  onClick={() => onSpriteModeChange('pixel')}
+                >
+                  Pixel
+                </button>
+              </div>
+            </div>
           </div>
 
+          {/* Right: Identity, Structured Variant Matrix & Telemetry KPIs */}
           <div className="hero-info">
             <div className="hero-title-row">
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span className="mono" style={{ fontWeight: 800, color: 'var(--text-dim)', fontSize: '0.86rem' }}>
-                    {formatDexNum(pokemon.id)} • Gen {pokemon.gen}
+                <div className="hero-kicker">
+                  <span className="mono" style={{ fontWeight: 800, color: 'var(--text-muted)' }}>
+                    {formatDexNum(pokemon.id)} · Gen {pokemon.gen}
                   </span>
+                  {pokemon.implemented && <span className="mini-tag cobble">No Cobblemon</span>}
                   {pokemon.isLegendary && <span className="mini-tag legend">Lendário</span>}
                   {pokemon.isMythical && <span className="mini-tag legend">Mítico</span>}
                   {pokemon.isParadox && <span className="mini-tag regional">Paradoxo</span>}
@@ -242,203 +343,354 @@ export function PokemonDetailView({
                 <h1 className="hero-name">
                   {pokemon.name}
                   {variant.key !== 'base' && (
-                    <span style={{ fontWeight: 600, fontSize: '0.62em', color: 'var(--text-muted)', marginLeft: 8 }}>
-                      ({variant.label})
-                    </span>
+                    <span className="hero-variant-sub">({variant.label})</span>
                   )}
                 </h1>
               </div>
 
-              <div className="types-row" style={{ alignItems: 'center' }}>
+              <div className="types-row">
                 {variant.types.map((t) => (
-                  <TypeBadge key={t} type={t} />
+                  <TypeBadge
+                    key={t}
+                    type={t}
+                    size="lg"
+                    onClick={() => onFilterType(t)}
+                    title={`Filtrar Pokédex pelo tipo ${TYPE_META[t].pt}`}
+                  />
                 ))}
               </div>
             </div>
 
+            {/* Organized 3-Row Variant & Tera Control Matrix */}
             <div className="variant-box">
-              <div className="variant-section-title">
-                <Sparkles size={13} style={{ color: 'var(--accent)' }} />
-                Seletor de Variantes &amp; Formas
-              </div>
-
-              <div className="variant-pills">
-                <button
-                  type="button"
-                  className={`variant-btn ${variant.key === 'base' ? 'active' : ''}`}
-                  onClick={() => {
-                    setSelectedVariantKey('base');
-                    setPreviewTera(null);
-                  }}
-                >
-                  Normal
-                </button>
-
-                <button
-                  type="button"
-                  className={`variant-btn shiny-btn ${isShiny ? 'active' : ''}`}
-                  onClick={() => setIsShiny((v) => !v)}
-                >
-                  <Sparkles size={13} />
-                  <span>Shiny</span>
-                </button>
-
-                {regionalVariants.map((f) => (
-                  <button
-                    key={f.key}
-                    type="button"
-                    className={`variant-btn ${variant.key === f.key ? 'active' : ''}`}
-                    onClick={() => {
-                      setSelectedVariantKey(f.key);
-                      setPreviewTera(null);
-                    }}
-                  >
-                    Regional: {f.label}
-                  </button>
-                ))}
-
-                {megaVariants.map((f) => (
-                  <button
-                    key={f.key}
-                    type="button"
-                    className={`variant-btn mega-btn ${variant.key === f.key ? 'active' : ''}`}
-                    onClick={() => {
-                      setSelectedVariantKey(f.key);
-                      setPreviewTera(null);
-                    }}
-                  >
-                    ✦ {f.label}
-                  </button>
-                ))}
-
-                {specialVariants.map((f) => (
-                  <button
-                    key={f.key}
-                    type="button"
-                    className={`variant-btn ${variant.key === f.key ? 'active' : ''}`}
-                    onClick={() => {
-                      setSelectedVariantKey(f.key);
-                      setPreviewTera(null);
-                    }}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="tera-quick-row">
-                <span className="variant-section-title" style={{ marginRight: 2 }}>
-                  Tera Recomendado:
+              {/* Row 1: Appearance (Normal vs Shiny) */}
+              <div className="variant-row">
+                <span className="variant-section-title">
+                  <Sparkles size={12} style={{ color: 'var(--warning)' }} />
+                  Aparência
                 </span>
-                {quickBuild.teraRecommendations.map((tera, idx) => {
-                  const isActive = previewTera === tera.type;
-                  return (
-                    <button
-                      key={`${tera.type}-${idx}`}
-                      type="button"
-                      className={`chip-btn ${isActive ? 'active' : ''}`}
-                      style={{ padding: '4px 10px', fontSize: '0.75rem' }}
-                      title={`${tera.role}: ${tera.reason}`}
-                      onClick={() => setPreviewTera(isActive ? null : tera.type)}
-                    >
-                      <span>{idx === 0 ? 'Ofensivo:' : 'Defensivo:'}</span>
-                      <strong style={{ color: TYPE_META[tera.type].color }}>
-                        {TYPE_META[tera.type].pt}
-                      </strong>
-                    </button>
-                  );
-                })}
-                {previewTera && (
+                <div className="segmented" role="group" aria-label="Alternar Normal ou Shiny">
                   <button
                     type="button"
-                    className="chip-btn"
-                    style={{ padding: '4px 8px', fontSize: '0.72rem' }}
-                    onClick={() => setPreviewTera(null)}
+                    className={`seg-btn${!isShiny ? ' active' : ''}`}
+                    onClick={() => setIsShiny(false)}
                   >
-                    Limpar simulação Tera
+                    Normal
                   </button>
-                )}
+                  <button
+                    type="button"
+                    className={`seg-btn${isShiny ? ' active shiny' : ''}`}
+                    onClick={() => setIsShiny(true)}
+                    title="Atalho: tecla S"
+                  >
+                    <Sparkles size={12} />
+                    <span>Shiny</span>
+                  </button>
+                </div>
+                <span className="kbd-hint" title="Pressione S para alternar Shiny">
+                  S
+                </span>
+              </div>
+
+              {/* Row 2: Forms (Base / Regional / Mega / Special) */}
+              {hasAlternateForms && (
+                <div className="variant-row">
+                  <span className="variant-section-title">Formas</span>
+                  <div className="variant-pills">
+                    <button
+                      type="button"
+                      className={`variant-btn ${variant.key === 'base' ? 'active' : ''}`}
+                      onClick={() => {
+                        setSelectedVariantKey('base');
+                        setPreviewTera(null);
+                      }}
+                    >
+                      Base
+                    </button>
+
+                    {regionalVariants.map((f) => (
+                      <button
+                        key={f.key}
+                        type="button"
+                        className={`variant-btn regional-btn ${variant.key === f.key ? 'active' : ''}`}
+                        onClick={() => {
+                          setSelectedVariantKey(f.key);
+                          setPreviewTera(null);
+                        }}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+
+                    {megaVariants.map((f) => (
+                      <button
+                        key={f.key}
+                        type="button"
+                        className={`variant-btn mega-btn ${variant.key === f.key ? 'active' : ''}`}
+                        onClick={() => {
+                          setSelectedVariantKey(f.key);
+                          setPreviewTera(null);
+                        }}
+                      >
+                        ✦ {f.label}
+                      </button>
+                    ))}
+
+                    {specialVariants.map((f) => (
+                      <button
+                        key={f.key}
+                        type="button"
+                        className={`variant-btn ${variant.key === f.key ? 'active' : ''}`}
+                        onClick={() => {
+                          setSelectedVariantKey(f.key);
+                          setPreviewTera(null);
+                        }}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Row 3: Tera Type Recommendations + Custom 18-Type Simulator */}
+              <div className="variant-row">
+                <span className="variant-section-title">
+                  <Gem size={12} style={{ color: 'var(--accent-2)' }} />
+                  Tera Type
+                </span>
+                <div className="variant-pills" style={{ alignItems: 'center' }}>
+                  {quickBuild.teraRecommendations.map((tera, idx) => {
+                    const isActive = previewTera === tera.type;
+                    return (
+                      <button
+                        key={`${tera.type}-${idx}`}
+                        type="button"
+                        className={`chip-btn ${isActive ? 'active' : ''}`}
+                        style={{
+                          padding: '4px 9px',
+                          fontSize: '0.74rem',
+                          border: isActive ? undefined : '1px solid var(--border-strong)',
+                          background: isActive ? undefined : 'var(--bg-card)'
+                        }}
+                        title={`${tera.role}: ${tera.reason}`}
+                        onClick={() => setPreviewTera(isActive ? null : tera.type)}
+                      >
+                        <span style={{ opacity: 0.78 }}>{idx === 0 ? 'Ofensivo:' : 'Defensivo:'}</span>
+                        <strong style={{ color: TYPE_META[tera.type].color }}>
+                          {TYPE_META[tera.type].pt}
+                        </strong>
+                      </button>
+                    );
+                  })}
+
+                  <select
+                    className="tera-select-mini"
+                    aria-label="Simular qualquer Tera Type"
+                    value={previewTera || ''}
+                    onChange={(e) => setPreviewTera((e.target.value || null) as PokemonType | null)}
+                  >
+                    <option value="">Simular outro Tera...</option>
+                    {ALL_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        Tera {TYPE_META[t].pt}
+                      </option>
+                    ))}
+                  </select>
+
+                  {previewTera && (
+                    <button
+                      type="button"
+                      className="chip-btn"
+                      style={{ padding: '4px 8px', fontSize: '0.72rem' }}
+                      onClick={() => setPreviewTera(null)}
+                    >
+                      Limpar
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 5-Column Telemetry KPI Strip */}
+            <div className="hero-kpi-strip">
+              <div className="hero-kpi">
+                <span className="hero-kpi-label">Total (BST)</span>
+                <span className="hero-kpi-val mono" style={{ color: bstTier.color }}>
+                  {variant.bst}
+                </span>
+              </div>
+              <div className="hero-kpi">
+                <span className="hero-kpi-label">Altura (XXS–XXL)</span>
+                <span className="hero-kpi-val mono">
+                  {variant.minM}–{variant.maxM}m
+                </span>
+              </div>
+              <div className="hero-kpi">
+                <span className="hero-kpi-label">Peso</span>
+                <span className="hero-kpi-val mono">{variant.weightKg} kg</span>
+              </div>
+              <div className="hero-kpi">
+                <span className="hero-kpi-label">Taxa Captura</span>
+                <span className="hero-kpi-val mono">{pokemon.catchRate} / 255</span>
+              </div>
+              <div className="hero-kpi">
+                <span className="hero-kpi-label">Modelo 3D</span>
+                <span className="hero-kpi-val" title={pokemon.modelSource}>
+                  {pokemon.modelSource}
+                </span>
               </div>
             </div>
 
             <div className="hero-meta-pills">
-              <span className="meta-chip">Modelo: <strong>{pokemon.modelSource}</strong></span>
-              <span className="meta-chip">Taxa Captura: <strong className="mono">{pokemon.catchRate}</strong></span>
-              <span className="meta-chip">Amizade Base: <strong className="mono">{pokemon.baseFriendship}</strong></span>
+              <span className="meta-chip">Gênero: <strong>{formatGender(pokemon.maleRatio)}</strong></span>
+              <span className="meta-chip">Amizade: <strong className="mono">{pokemon.baseFriendship}</strong></span>
               {evYieldText && <span className="meta-chip">EV Yield: <strong className="mono">{evYieldText}</strong></span>}
               {pokemon.eggGroups.length > 0 && (
-                <span className="meta-chip">Ovos: <strong>{pokemon.eggGroups.join(' / ')}</strong></span>
+                <span className="meta-chip">
+                  Ovos: <strong>{pokemon.eggGroups.join(' / ')}</strong> ({pokemon.eggCycles} ciclos)
+                </span>
               )}
             </div>
           </div>
         </div>
       </section>
 
-      <nav className="detail-tabs" aria-label="Seções da ficha do Pokémon">
-        <button
-          type="button"
-          className={`tab-btn ${activeTab === 'overview' ? 'active' : ''}`}
-          onClick={() => setActiveTab('overview')}
-        >
-          <Activity size={16} />
-          <span>Visão Geral &amp; Evolução</span>
-        </button>
+      {/* Sticky Mini-HUD Tab Bar (locks cleanly under header while scrolling) */}
+      <div className="sticky-tabs-shell">
+        <div className="sticky-mini-identity">
+          <PokemonSprite
+            dexId={pokemon.id}
+            name={pokemon.name}
+            cobblemonSlug={variant.cobblemonSlug}
+            showdownSlug={variant.showdownSlug}
+            shiny={isShiny}
+            isBaseForm={variant.key === 'base'}
+            mode={spriteMode}
+            className="sticky-mini-sprite"
+          />
+          <div style={{ lineHeight: 1.15 }}>
+            <div style={{ fontWeight: 800, fontSize: '0.82rem' }}>{pokemon.name}</div>
+            <div className="mono" style={{ fontSize: '0.67rem', color: 'var(--text-dim)' }}>
+              {variant.key === 'base' ? formatDexNum(pokemon.id) : variant.label}
+            </div>
+          </div>
+        </div>
 
-        <button
-          type="button"
-          className={`tab-btn ${activeTab === 'moves' ? 'active' : ''}`}
-          onClick={() => setActiveTab('moves')}
-        >
-          <Zap size={16} />
-          <span>Ataques</span>
-          <span className="tab-count">{totalMoves}</span>
-        </button>
+        <nav className="detail-tabs" role="tablist" aria-label="Seções da ficha do Pokémon">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'overview'}
+            className={`tab-btn ${activeTab === 'overview' ? 'active' : ''}`}
+            onClick={() => setActiveTab('overview')}
+          >
+            <Activity size={15} />
+            <span>Visão Geral &amp; Evolução</span>
+            <span className="kbd-hint">1</span>
+          </button>
 
-        <button
-          type="button"
-          className={`tab-btn ${activeTab === 'spawns' ? 'active' : ''}`}
-          onClick={() => setActiveTab('spawns')}
-        >
-          <MapPin size={16} />
-          <span>Spawn (Cobblepedia)</span>
-          <span className="tab-count">{pokemon.spawns.length || (pokemon.cobbleverseSpawn ? 1 : 0)}</span>
-        </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'moves'}
+            className={`tab-btn ${activeTab === 'moves' ? 'active' : ''}`}
+            onClick={() => setActiveTab('moves')}
+          >
+            <Zap size={15} />
+            <span>Ataques</span>
+            <span className="tab-count">{totalMoves}</span>
+            <span className="kbd-hint">2</span>
+          </button>
 
-        <button
-          type="button"
-          className={`tab-btn ${activeTab === 'competitive' ? 'active' : ''}`}
-          onClick={() => setActiveTab('competitive')}
-        >
-          <Swords size={16} />
-          <span>Competitivo &amp; Build</span>
-        </button>
-      </nav>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'spawns'}
+            className={`tab-btn ${activeTab === 'spawns' ? 'active' : ''}`}
+            onClick={() => setActiveTab('spawns')}
+          >
+            <MapPin size={15} />
+            <span>Spawn (Cobblepedia)</span>
+            <span className="tab-count">{pokemon.spawns.length || (pokemon.cobbleverseSpawn ? 1 : 0)}</span>
+            <span className="kbd-hint">3</span>
+          </button>
 
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'competitive'}
+            className={`tab-btn ${activeTab === 'competitive' ? 'active' : ''}`}
+            onClick={() => setActiveTab('competitive')}
+          >
+            <Swords size={15} />
+            <span>Otimização &amp; Competitivo</span>
+            <span className="kbd-hint">4</span>
+          </button>
+        </nav>
+      </div>
+
+      {/* TAB 1: VISÃO GERAL & EVOLUÇÃO */}
       {activeTab === 'overview' && (
         <div className="panels-grid">
+          {/* Base Stats Panel with Base / Lv50 / Lv100 mode */}
           <div className="panel span-7">
             <div className="panel-header">
-              <h2 className="panel-title">
-                <Activity size={18} style={{ color: 'var(--accent)' }} />
-                Status Base
-              </h2>
-              <span className="mono" style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--accent)' }}>
-                BST {variant.bst}
-              </span>
+              <div>
+                <h2 className="panel-title">
+                  <Activity size={17} style={{ color: 'var(--accent)' }} />
+                  Status Base
+                </h2>
+                <div className="panel-sub">
+                  {statMode === 'base'
+                    ? 'Valores base da variante atual'
+                    : `Máximo possível (31 IVs, 252 EVs, Nature +10%) no Nv. ${statMode === 'lv50' ? 50 : 100}`}
+                </div>
+              </div>
+
+              <div className="segmented" role="group" aria-label="Escala dos status">
+                <button
+                  type="button"
+                  className={`seg-btn${statMode === 'base' ? ' active accent' : ''}`}
+                  onClick={() => setStatMode('base')}
+                >
+                  Base
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn${statMode === 'lv50' ? ' active accent' : ''}`}
+                  onClick={() => setStatMode('lv50')}
+                >
+                  Máx Nv.50
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn${statMode === 'lv100' ? ' active accent' : ''}`}
+                  onClick={() => setStatMode('lv100')}
+                >
+                  Máx Nv.100
+                </button>
+              </div>
             </div>
 
             <div className="stats-list">
               {STAT_META.map((meta, idx) => {
-                const val = variant.stats[idx];
-                const pct = Math.min(100, Math.round((val / meta.max) * 100));
+                const baseVal = variant.stats[idx];
+                const displayVal =
+                  statMode === 'base'
+                    ? baseVal
+                    : statMode === 'lv50'
+                    ? calcMaxStat(baseVal, 50, idx === 0)
+                    : calcMaxStat(baseVal, 100, idx === 0);
+                const pct = Math.min(100, Math.round((baseVal / meta.max) * 100));
                 return (
                   <div key={meta.label} className="stat-row">
                     <span className="stat-name">{meta.label}</span>
-                    <span className="stat-val">{val}</span>
+                    <span className="stat-val">{displayVal}</span>
                     <div className="stat-track">
                       <div
                         className="stat-fill"
-                        style={{ width: `${pct}%`, backgroundColor: statBarColor(val) }}
+                        style={{ width: `${pct}%`, backgroundColor: statBarColor(baseVal) }}
                       />
                     </div>
                   </div>
@@ -447,20 +699,26 @@ export function PokemonDetailView({
             </div>
 
             <div className="stat-total-row">
-              <span>Total de Status Base (BST)</span>
+              <span style={{ color: 'var(--text-muted)' }}>
+                Total de Status Base (BST) ·{' '}
+                <strong style={{ color: bstTier.color }}>{bstTier.label}</strong>
+              </span>
               <span className="mono" style={{ fontSize: '1.05rem', color: 'var(--accent-2)' }}>
                 {variant.bst}
               </span>
             </div>
           </div>
 
+          {/* Abilities Panel */}
           <div className="panel span-5">
             <div className="panel-header">
-              <h2 className="panel-title">
-                <Sparkles size={18} style={{ color: 'var(--purple)' }} />
-                Habilidades
-              </h2>
-              <span className="panel-sub">Clique para simular defesa</span>
+              <div>
+                <h2 className="panel-title">
+                  <Sparkles size={17} style={{ color: 'var(--purple)' }} />
+                  Habilidades
+                </h2>
+                <div className="panel-sub">Clique em uma habilidade para simular sua defesa</div>
+              </div>
             </div>
 
             <div className="abilities-list">
@@ -476,7 +734,10 @@ export function PokemonDetailView({
                   >
                     <div className="ability-top">
                       <span className="ability-name">{info?.[0] || ab.id}</span>
-                      {ab.hidden && <span className="hidden-badge">Habilidade Oculta</span>}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                        {isSel && <span className="sim-active-badge">Simulando ✓</span>}
+                        {ab.hidden && <span className="hidden-badge">Oculta (HA)</span>}
+                      </div>
                     </div>
                     <div className="ability-desc">
                       {info?.[1] || 'Habilidade nativa desta espécie no Cobblemon.'}
@@ -487,11 +748,12 @@ export function PokemonDetailView({
             </div>
           </div>
 
+          {/* Weakness & Resistance Defense Matrix */}
           <div className="panel span-7">
             <div className="panel-header">
               <div>
                 <h2 className="panel-title">
-                  <Shield size={18} style={{ color: 'var(--danger)' }} />
+                  <Shield size={17} style={{ color: 'var(--danger)' }} />
                   Fraquezas &amp; Resistências
                 </h2>
                 <div className="panel-sub">
@@ -499,9 +761,23 @@ export function PokemonDetailView({
                     ? `Simulando Tera Type: ${TYPE_META[previewTera].pt}`
                     : `Tipagem atual: ${variant.types.map((t) => TYPE_META[t].pt).join(' / ')}`}
                   {selectedAbilityId && abilitiesDb[selectedAbilityId]
-                    ? ` • Habilidade: ${abilitiesDb[selectedAbilityId][0]}`
+                    ? ` · Habilidade: ${abilitiesDb[selectedAbilityId][0]}`
                     : ''}
                 </div>
+              </div>
+
+              <div className="matchup-summary-pills">
+                <span className="meta-chip" style={{ color: '#f87171' }}>
+                  {weakCount} Fraq.
+                </span>
+                <span className="meta-chip" style={{ color: '#4ade80' }}>
+                  {resistCount} Resist.
+                </span>
+                {matchups.immune.length > 0 && (
+                  <span className="meta-chip" style={{ color: '#c4b5fd' }}>
+                    {matchups.immune.length} Imune
+                  </span>
+                )}
               </div>
             </div>
 
@@ -565,17 +841,38 @@ export function PokemonDetailView({
                   </div>
                 </div>
               )}
+
+              <div>
+                <button
+                  type="button"
+                  className="chip-btn"
+                  style={{ padding: '4px 9px', fontSize: '0.73rem' }}
+                  onClick={() => setShowNeutralTypes((v) => !v)}
+                >
+                  {showNeutralTypes
+                    ? 'Ocultar dano neutro (1×)'
+                    : `Ver ${matchups.neutral.length} tipos com dano neutro (1×)`}
+                </button>
+                {showNeutralTypes && (
+                  <div className="types-row" style={{ marginTop: 8 }}>
+                    {matchups.neutral.map((t) => (
+                      <TypeBadge key={t} type={t} size="sm" />
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
+          {/* Sizes (Min / Max) + Visual Steve Scale Ruler */}
           <div className="panel span-5">
             <div className="panel-header">
               <div>
                 <h2 className="panel-title">
-                  <Ruler size={18} style={{ color: 'var(--accent-2)' }} />
+                  <Ruler size={17} style={{ color: 'var(--accent-2)' }} />
                   Tamanhos Mínimo &amp; Máximo
                 </h2>
-                <div className="panel-sub">Escala Cobblemon &amp; Size Variations (XXS–XXL)</div>
+                <div className="panel-sub">Escala Cobblemon (XXS 0.8× até XXL 1.2×)</div>
               </div>
             </div>
 
@@ -597,22 +894,68 @@ export function PokemonDetailView({
               </div>
             </div>
 
+            {/* Visual comparison vs Minecraft Steve (1.80m) */}
+            <div className="scale-ruler">
+              <div className="scale-ruler-row">
+                <span className="scale-ruler-label">Mínimo (0.8×)</span>
+                <div className="scale-ruler-track">
+                  <div
+                    className="scale-ruler-bar"
+                    style={{
+                      width: `${Math.max(8, Math.round((variant.minM / maxRefMeters) * 100))}%`,
+                      background: '#38bdf8'
+                    }}
+                  />
+                </div>
+                <span className="mono" style={{ textAlign: 'right' }}>{variant.minM}m</span>
+              </div>
+
+              <div className="scale-ruler-row">
+                <span className="scale-ruler-label">Máximo (1.2×)</span>
+                <div className="scale-ruler-track">
+                  <div
+                    className="scale-ruler-bar"
+                    style={{
+                      width: `${Math.max(10, Math.round((variant.maxM / maxRefMeters) * 100))}%`,
+                      background: '#10b981'
+                    }}
+                  />
+                </div>
+                <span className="mono" style={{ textAlign: 'right' }}>{variant.maxM}m</span>
+              </div>
+
+              <div className="scale-ruler-row">
+                <span className="scale-ruler-label">Steve (Player)</span>
+                <div className="scale-ruler-track">
+                  <div
+                    className="scale-ruler-bar"
+                    style={{
+                      width: `${Math.min(100, Math.round((1.8 / maxRefMeters) * 100))}%`,
+                      background: '#94a3b8'
+                    }}
+                  />
+                </div>
+                <span className="mono" style={{ textAlign: 'right' }}>1.8m</span>
+              </div>
+            </div>
+
             <div className="size-meta-row">
               <span>Peso: <strong className="mono">{variant.weightKg} kg</strong></span>
-              <span>Escala Base: <strong className="mono">{variant.baseScale}×</strong></span>
+              <span>Escala: <strong className="mono">{variant.baseScale}×</strong></span>
               <span>Hitbox: <strong className="mono">{pokemon.size.hitboxW}×{variant.hitboxH}</strong></span>
             </div>
           </div>
 
+          {/* Full Evolution Line */}
           <div className="panel span-12">
             <div className="panel-header">
               <div>
                 <h2 className="panel-title">
-                  <GitBranch size={18} style={{ color: 'var(--accent)' }} />
+                  <GitBranch size={17} style={{ color: 'var(--accent)' }} />
                   Linha Evolutiva Completa (Cobblemon / Cobbleverse)
                 </h2>
                 <div className="panel-sub">
-                  Níveis exatos, itens, horários, amizade (≥160), biomas, Linking Cord e condições especiais
+                  Níveis exatos, itens, horários, amizade (≥ 160), biomas, Linking Cord e condições especiais
                 </div>
               </div>
             </div>
@@ -620,6 +963,7 @@ export function PokemonDetailView({
             <EvolutionTree
               trees={pokemon.evolutions}
               currentId={pokemon.id}
+              shiny={isShiny}
               spriteMode={spriteMode}
               onSelectPokemon={onSelectPokemon}
             />
@@ -627,16 +971,28 @@ export function PokemonDetailView({
         </div>
       )}
 
+      {/* TAB 2: ATAQUES */}
       {activeTab === 'moves' && <MovesTab variant={variant} movesDb={movesDb} />}
 
-      {activeTab === 'spawns' && <SpawnsTab pokemon={pokemon} onNotify={onNotify} />}
+      {/* TAB 3: SPAWN (COBBLEPEDIA) */}
+      {activeTab === 'spawns' && (
+        <SpawnsTab pokemon={pokemon} onFilterBiome={onFilterBiome} onNotify={onNotify} />
+      )}
 
+      {/* TAB 4: OTIMIZAÇÃO & COMPETITIVO */}
       {activeTab === 'competitive' && (
         <CompetitiveTab
           pokemon={pokemon}
           variant={variant}
           movesDb={movesDb}
           abilitiesDb={abilitiesDb}
+          previewTera={previewTera}
+          onSimulateTera={(t) => {
+            setPreviewTera(t);
+            if (t) {
+              onNotify(`Simulando Tera ${TYPE_META[t].pt} na tabela de defesas!`);
+            }
+          }}
           onNotify={onNotify}
         />
       )}

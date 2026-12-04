@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Star } from 'lucide-react';
 import type { SpriteMode } from '../data/dataStore';
+import { TYPE_META } from '../data/typesChart';
 import type { DexIndexItem } from '../types/pokemon';
 import { formatDexNum, RARITY_META } from '../utils/variantHelpers';
 import { PokemonSprite } from './PokemonSprite';
@@ -10,6 +11,7 @@ interface PokemonCardProps {
   item: DexIndexItem;
   isFav: boolean;
   spriteMode: SpriteMode;
+  compact?: boolean;
   onSelect: (item: DexIndexItem) => void;
   onToggleFav: (id: number) => void;
 }
@@ -18,11 +20,86 @@ export const PokemonCard = memo(function PokemonCard({
   item,
   isFav,
   spriteMode,
+  compact = false,
   onSelect,
   onToggleFav
 }: PokemonCardProps) {
   const rarity = RARITY_META[item.rarity] || RARITY_META.common;
-  const primaryBiome = item.biomes[0] || 'Overworld';
+  const primaryBiome = item.biomes[0] || 'Especial / Evento';
+  const primaryColor = TYPE_META[item.types[0]]?.color || '#10b981';
+  const secondaryColor = TYPE_META[item.types[1] || item.types[0]]?.color || primaryColor;
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onSelect(item);
+    }
+  };
+
+  if (compact) {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        className="dex-card compact"
+        onClick={() => onSelect(item)}
+        onKeyDown={handleKeyDown}
+      >
+        <span
+          className="dex-card-accent"
+          style={{ background: `linear-gradient(90deg, ${primaryColor}, ${secondaryColor})` }}
+          aria-hidden="true"
+        />
+
+        <div className="dex-sprite-box">
+          <div
+            className="dex-sprite-aura"
+            style={{ background: `radial-gradient(circle, ${primaryColor}, transparent 72%)` }}
+          />
+          <PokemonSprite
+            dexId={item.id}
+            name={item.name}
+            cobblemonSlug={item.slug}
+            showdownSlug={item.slug}
+            mode={spriteMode}
+          />
+        </div>
+
+        <div className="dex-compact-body">
+          <div className="dex-compact-head">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+              <span className="dex-num">{formatDexNum(item.id)}</span>
+              <span className="dex-name" title={item.name} style={{ fontSize: '0.88rem' }}>
+                {item.name}
+              </span>
+            </div>
+            <button
+              type="button"
+              className={`fav-icon-btn ${isFav ? 'is-fav' : ''}`}
+              aria-label={isFav ? `Remover ${item.name} dos favoritos` : `Favoritar ${item.name}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleFav(item.id);
+              }}
+            >
+              <Star size={14} fill={isFav ? 'currentColor' : 'none'} />
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+            <div className="types-row">
+              {item.types.map((t) => (
+                <TypeBadge key={t} type={t} size="sm" />
+              ))}
+            </div>
+            <span className="mono" style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-dim)' }}>
+              BST {item.bst}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -30,29 +107,51 @@ export const PokemonCard = memo(function PokemonCard({
       tabIndex={0}
       className="dex-card"
       onClick={() => onSelect(item)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onSelect(item);
-        }
-      }}
+      onKeyDown={handleKeyDown}
     >
+      <span
+        className="dex-card-accent"
+        style={{ background: `linear-gradient(90deg, ${primaryColor}, ${secondaryColor})` }}
+        aria-hidden="true"
+      />
+
       <div className="dex-card-top">
         <span className="dex-num">{formatDexNum(item.id)}</span>
-        <button
-          type="button"
-          className={`fav-icon-btn ${isFav ? 'is-fav' : ''}`}
-          aria-label={isFav ? `Remover ${item.name} dos favoritos` : `Favoritar ${item.name}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleFav(item.id);
-          }}
-        >
-          <Star size={15} fill={isFav ? 'currentColor' : 'none'} />
-        </button>
+        <div className="dex-card-top-right">
+          {item.hasMega && (
+            <span className="mini-tag mega" title="Possui Mega Evolução">
+              MEGA
+            </span>
+          )}
+          {item.hasRegional && (
+            <span className="mini-tag regional" title="Possui Forma Regional">
+              REG
+            </span>
+          )}
+          {(item.isLegendary || item.isMythical) && (
+            <span className="mini-tag legend" title={item.isMythical ? 'Mítico' : 'Lendário'}>
+              ★
+            </span>
+          )}
+          <button
+            type="button"
+            className={`fav-icon-btn ${isFav ? 'is-fav' : ''}`}
+            aria-label={isFav ? `Remover ${item.name} dos favoritos` : `Favoritar ${item.name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleFav(item.id);
+            }}
+          >
+            <Star size={14} fill={isFav ? 'currentColor' : 'none'} />
+          </button>
+        </div>
       </div>
 
       <div className="dex-sprite-box">
+        <div
+          className="dex-sprite-aura"
+          style={{ background: `radial-gradient(circle at 50% 55%, ${primaryColor}, transparent 70%)` }}
+        />
         <PokemonSprite
           dexId={item.id}
           name={item.name}
@@ -60,11 +159,9 @@ export const PokemonCard = memo(function PokemonCard({
           showdownSlug={item.slug}
           mode={spriteMode}
         />
-        <div className="dex-card-badges">
-          {item.hasMega && <span className="mini-tag mega">M</span>}
-          {item.hasRegional && <span className="mini-tag regional">R</span>}
-          {(item.isLegendary || item.isMythical) && <span className="mini-tag legend">★</span>}
-        </div>
+        <span className="dex-bst-pill" title="Total de Status Base (BST)">
+          BST {item.bst}
+        </span>
       </div>
 
       <div className="dex-name" title={item.name}>
@@ -78,7 +175,7 @@ export const PokemonCard = memo(function PokemonCard({
       </div>
 
       <div className="dex-card-foot">
-        <span className="biome-snippet" title={item.biomes.join(', ')}>
+        <span className="biome-snippet" title={item.biomes.join(', ') || primaryBiome}>
           {primaryBiome}
         </span>
         <span className={`rarity-pill ${rarity.cls}`}>{rarity.label}</span>
