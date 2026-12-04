@@ -81,12 +81,19 @@ export function buildSpriteChain(q: SpriteQuery): SpriteCandidate[] {
     if (isBaseForm) add(pokeapiHome, 'PokéAPI');
     add(sdGen5, 'Showdown');
     if (isBaseForm) add(pokeapiPixel, 'PokéAPI');
+    // Final safety fallback for custom Cobbleverse forms (e.g. Armored Mewtwo / Shadow Lugia)
+    if (!isBaseForm) {
+      add(pokeapiHome, 'PokéAPI');
+      add(pokeapiArt, 'PokéAPI');
+    }
   } else if (mode === 'official') {
     if (isBaseForm) add(pokeapiArt, 'PokéAPI');
     add(sdHome, 'Showdown');
     if (isBaseForm) add(pokeapiHome, 'PokéAPI');
     add(cobbleUrl, 'Cobblemon');
     add(sdDex, 'Showdown');
+    add(sdGen5, 'Showdown');
+    if (!isBaseForm) add(pokeapiArt, 'PokéAPI');
   } else {
     // pixel
     add(sdGen5, 'Showdown');
@@ -94,6 +101,7 @@ export function buildSpriteChain(q: SpriteQuery): SpriteCandidate[] {
     add(sdDex, 'Showdown');
     add(cobbleUrl, 'Cobblemon');
     add(sdHome, 'Showdown');
+    if (!isBaseForm) add(pokeapiPixel, 'PokéAPI');
   }
 
   return list;

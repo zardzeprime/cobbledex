@@ -92,6 +92,7 @@ export function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [initialVariantKey, setInitialVariantKey] = useState<string | null>(null);
   const [selectedDetail, setSelectedDetail] = useState<PokemonDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
@@ -171,6 +172,7 @@ export function App() {
 
   const handleGoHome = useCallback(() => {
     setSelectedId(null);
+    setInitialVariantKey(null);
     if (window.location.pathname !== '/') {
       window.history.pushState({}, '', '/');
     }
@@ -322,10 +324,42 @@ export function App() {
     };
   }, [selectedId, movesDb, abilitiesDb, notify]);
 
+  const inferVariantFromQuery = useCallback((item: DexIndexItem, rawQuery: string): string | null => {
+    const q = normalizeText(rawQuery);
+    if (!q || !item.formList?.length) return null;
+    const tokens = q.split(/\s+/).filter(Boolean);
+    const nonNameTokens = tokens.filter((t) => !normalizeText(item.name).includes(t) && t !== item.slug);
+    if (!nonNameTokens.length) return null;
+
+    let bestId: string | null = null;
+    let bestScore = 0;
+    for (const [fId, fName] of item.formList) {
+      const fn = normalizeText(fName);
+      let score = 0;
+      for (const tok of nonNameTokens) {
+        const mapped = tok
+          .replace(/^alolan$/, 'alola')
+          .replace(/^galarian$/, 'galar')
+          .replace(/^hisuian$/, 'hisui')
+          .replace(/^paldean$/, 'paldea')
+          .replace(/^gigantamax$/, 'gmax');
+        if (fn === mapped || fId === mapped) score += 5;
+        else if (fn.includes(mapped) || fId.includes(mapped)) score += 3;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestId = fId;
+      }
+    }
+    return bestId;
+  }, []);
+
   const openPokemon = useCallback(
     (idOrItem: number | DexIndexItem) => {
       const item = typeof idOrItem === 'number' ? dexIndex.find((p) => p.id === idOrItem) : idOrItem;
       if (!item) return;
+      const matchedForm = typeof idOrItem === 'object' ? inferVariantFromQuery(item, query) : null;
+      setInitialVariantKey(matchedForm);
       setSelectedId(item.id);
       setSearchFocused(false);
       const nextUrl = `/pokemon/${item.slug}`;
@@ -333,7 +367,7 @@ export function App() {
         window.history.pushState({ id: item.id }, '', nextUrl);
       }
     },
-    [dexIndex]
+    [dexIndex, inferVariantFromQuery, query]
   );
 
   const toggleFav = useCallback((id: number) => {
@@ -354,17 +388,20 @@ export function App() {
 
   const favSet = useMemo(() => new Set(favorites), [favorites]);
 
-  // Precomputed normalized index for zero-lag multi-token search
+  // Precomputed normalized index for zero-lag multi-token search (including all 470+ alternate forms & form types!)
   const searchableIndex = useMemo(() => {
     return dexIndex.map((p) => {
-      const ptTypes = p.types.map((t) => normalizeText(TYPE_META[t].pt)).join(' ');
-      const enTypes = p.types.join(' ');
+      const typesForSearch = p.allTypes?.length ? p.allTypes : p.types;
+      const ptTypes = typesForSearch.map((t) => normalizeText(TYPE_META[t].pt)).join(' ');
+      const enTypes = typesForSearch.join(' ');
       const biomesText = normalizeText(`${p.biomes.join(' ')} ${p.biomeSearch}`);
+      const formsText = normalizeText(p.formSearch || '');
       return {
         item: p,
+        allTypes: typesForSearch,
         idStr: String(p.id),
         paddedId: String(p.id).padStart(4, '0'),
-        haystack: `${normalizeText(p.name)} ${p.slug} ${ptTypes} ${enTypes} ${biomesText}`
+        haystack: `${normalizeText(p.name)} ${p.slug} ${formsText} ${ptTypes} ${enTypes} ${biomesText}`
       };
     });
   }, [dexIndex]);
@@ -390,7 +427,7 @@ export function App() {
           }
         } else {
           const mt = TYPE_TOKEN_MAP[clean];
-          if (mt && p.types.includes(mt)) continue;
+          if (mt && entry.allTypes.includes(mt)) continue;
           if (!entry.haystack.includes(clean)) {
             ok = false;
             break;
@@ -420,7 +457,7 @@ export function App() {
     for (const p of dexIndex) {
       if (p.hasMega) mega++;
       if (p.hasRegional) regional++;
-      if (p.isLegendary || p.isMythical) legendary++;
+      if (p.isLegendary || p.isMythical || p.isUltraBeast || p.isParadox) legendary++;
       if (p.isStarter) starter++;
       if (p.hasSpecial) special++;
     }
@@ -441,11 +478,11 @@ export function App() {
       if (preset === 'favorites' && !favSet.has(p.id)) continue;
       if (preset === 'mega' && !p.hasMega) continue;
       if (preset === 'regional' && !p.hasRegional) continue;
-      if (preset === 'legendary' && !p.isLegendary && !p.isMythical) continue;
+      if (preset === 'legendary' && !p.isLegendary && !p.isMythical && !p.isUltraBeast && !p.isParadox) continue;
       if (preset === 'starter' && !p.isStarter) continue;
       if (preset === 'special' && !p.hasSpecial) continue;
 
-      if (selectedTypes.length > 0 && !selectedTypes.every((t) => p.types.includes(t))) continue;
+      if (selectedTypes.length > 0 && !selectedTypes.every((t) => entry.allTypes.includes(t))) continue;
       if (biomeFilter !== 'all' && !p.biomes.includes(biomeFilter)) continue;
       if (genFilter !== 'all' && p.gen !== genFilter) continue;
       if (rarityFilter !== 'all' && p.rarity !== rarityFilter) continue;
@@ -495,7 +532,7 @@ export function App() {
   }, [query, preset, selectedTypes, biomeFilter, genFilter, rarityFilter, sortMode]);
 
   useEffect(() => {
-    if (selectedId !== null) return;
+    if (selectedId !== null || visibleCount >= filteredList.length) return;
     const node = loadMoreRef.current;
     if (!node) return;
     const obs = new IntersectionObserver(
@@ -504,11 +541,11 @@ export function App() {
           setVisibleCount((c) => Math.min(filteredList.length, c + PAGE_SIZE));
         }
       },
-      { rootMargin: '280px' }
+      { rootMargin: '320px' }
     );
     obs.observe(node);
     return () => obs.disconnect();
-  }, [filteredList.length, selectedId]);
+  }, [filteredList.length, selectedId, visibleCount]);
 
   const visiblePokemon = useMemo(
     () => filteredList.slice(0, visibleCount),
@@ -843,6 +880,7 @@ export function App() {
               abilitiesDb={abilitiesDb}
               isFav={favSet.has(selectedDetail.id)}
               spriteMode={spriteMode}
+              initialVariantKey={initialVariantKey}
               onSpriteModeChange={handleSpriteModeChange}
               onBack={handleGoHome}
               onSelectPokemon={openPokemon}
@@ -1171,13 +1209,20 @@ export function App() {
                 </section>
 
                 {visibleCount < filteredList.length && (
-                  <div ref={loadMoreRef} className="load-more-wrap">
+                  <div ref={loadMoreRef} className="load-more-wrap" style={{ gap: 8 }}>
                     <button
                       type="button"
                       className="icon-pill"
                       onClick={() => setVisibleCount((c) => Math.min(filteredList.length, c + PAGE_SIZE))}
                     >
-                      Carregar mais Pokémon ({filteredList.length - visibleCount} restantes)
+                      Carregar mais ({filteredList.length - visibleCount} restantes)
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-pill"
+                      onClick={() => setVisibleCount(filteredList.length)}
+                    >
+                      Mostrar todos ({filteredList.length})
                     </button>
                   </div>
                 )}

@@ -27,12 +27,15 @@ export interface DexIndexItem {
   slug: string;
   name: string;
   types: PokemonType[];
+  allTypes?: PokemonType[];
   stats: [number, number, number, number, number, number];
   bst: number;
   gen: number;
   rarity: RarityTier;
   biomes: string[];
   biomeSearch: string;
+  formSearch?: string;
+  formList?: [string, string][];
   hasMega: boolean;
   hasRegional: boolean;
   hasSpecial: boolean;

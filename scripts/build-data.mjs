@@ -220,7 +220,7 @@ function normalizeBiomeCategory(label) {
   const s = label.toLowerCase();
   const cats = new Set();
   if (/jungle|selva|bamboo|bambu/.test(s)) cats.add('Selva');
-  if (/forest|floresta|birch|bétula|oak|wood|floral|cherry|cerejeira/.test(s)) cats.add('Floresta');
+  if (/forest|floresta|birch|bétula|oak|wood|floral|cherry|cerejeira|sakura/.test(s)) cats.add('Floresta');
   if (/spooky|dark forest|sombria|pale garden/.test(s)) cats.add('Floresta Sombria');
   if (/plains|planície|meadow|prado|campo|sunflower|grassland/.test(s)) cats.add('Planícies');
   if (/savanna|savana/.test(s)) cats.add('Savana');
@@ -238,7 +238,8 @@ function normalizeBiomeCategory(label) {
   if (/mushroom|cogumelo|magical|mágico/.test(s)) cats.add('Ilha de Cogumelos');
   if (/nether|basalt|crimson|warped|soul sand/.test(s)) cats.add('Nether');
   if (/the end|end\b|end highland|end island|end midland|end barren/.test(s)) cats.add('The End');
-  if (/structure|estrutura|tower|temple|shrine|village|mansion|stronghold|monument|trial/.test(s)) cats.add('Estruturas');
+  if (/structure|estrutura|tower|temple|shrine|village|mansion|stronghold|monument|trial|ruin|fossil|city/.test(s)) cats.add('Estruturas');
+  if (cats.size === 0 && /overworld/.test(s)) cats.add('Overworld (Geral)');
   return [...cats];
 }
 
@@ -270,7 +271,8 @@ for (const trMatch of rawSpawnsHtml.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
   if (cells.length < 4) continue;
   const numMatch = cells[0].match(/#(\d+)/);
   if (!numMatch) continue;
-  const num = parseInt(numMatch[1], 10);
+  let num = parseInt(numMatch[1], 10);
+  if (num === 631 && /durant/i.test(cells[1] || '')) num = 632;
   if (!num || num < 1 || num > 1025) continue;
   cobbleverseSpawnsByNum[num] = {
     model: cells[2] || '',
@@ -1005,9 +1007,7 @@ for (let num = 1; num <= 1025; num++) {
     if (!sd.forme) continue;
     const formeName = sd.forme;
     const fmKey = toId(formeName);
-    // Filter out pure Pikachu costume caps except Ash, Totems, Pokéstar, etc.
-    if (/totem/i.test(formeName)) continue;
-    if (num === 25 && !/^ash|gmax|starter$/i.test(formeName)) continue;
+    // Keep Pikachu Cap/Cosplay/Ash, Spiky-eared Pichu, Totem, Xerneas-Neutral & all Mega/Regional/Gmax forms
     if (num === 666 || num === 669 || num === 671 || num === 676 || num === 774 || num === 869 || num === 978) {
       // Pure color/cosmetic variants without stat/type differences (skip unless Eternal/Core/Mega)
       if (!/eternal|mega|core|meteor/i.test(formeName)) continue;
@@ -1064,7 +1064,10 @@ for (let num = 1; num <= 1025; num++) {
         category === 'gmax' ||
         sdTypes.join(',') !== baseTypes.join(',') ||
         sdStats.some((v, i) => v !== baseStats[i]) ||
-        (num === 25 && fmKey === 'ash') ||
+        num === 25 ||
+        num === 172 ||
+        num === 716 ||
+        /totem/i.test(formeName) ||
         (num === 670 && fmKey === 'eternal');
 
       if (!isMeaningful) continue;
@@ -1084,6 +1087,40 @@ for (let num = 1; num <= 1025; num++) {
         showdownSlug: sdExactSprite
       });
     }
+  }
+
+  // Add iconic Cobbleverse exclusive forms documented in the Lumyverse wiki
+  if (num === 150 && !formsMap.has('armored')) {
+    formsMap.set('armored', {
+      id: 'armored',
+      name: 'Armored',
+      category: 'special',
+      types: ['psychic'],
+      stats: [106, 110, 120, 154, 120, 130],
+      abilities: [{ id: 'pressure', hidden: false }, { id: 'unnerve', hidden: true }],
+      heightM: 2.0,
+      weightKg: 152.0,
+      baseScale,
+      hitboxH,
+      cobblemonSlug: 'mewtwo-armored',
+      showdownSlug: 'mewtwo'
+    });
+  }
+  if (num === 249 && !formsMap.has('shadow')) {
+    formsMap.set('shadow', {
+      id: 'shadow',
+      name: 'Shadow',
+      category: 'special',
+      types: ['psychic', 'flying'],
+      stats: [106, 90, 130, 90, 154, 110],
+      abilities: [{ id: 'pressure', hidden: false }, { id: 'multiscale', hidden: true }],
+      heightM: 5.2,
+      weightKg: 216.0,
+      baseScale,
+      hitboxH,
+      cobblemonSlug: 'lugia-shadow',
+      showdownSlug: 'lugia'
+    });
   }
 
   const forms = [...formsMap.values()].sort((a, b) => {
@@ -1117,6 +1154,10 @@ for (let num = 1; num <= 1025; num++) {
     if (cvRow.spawn) {
       biomeSearchText.add(cvRow.spawn);
       for (const cat of normalizeBiomeCategory(cvRow.spawn)) biomeSet.add(cat);
+    }
+    if (cvRow.condition) {
+      biomeSearchText.add(cvRow.condition);
+      for (const cat of normalizeBiomeCategory(cvRow.condition)) biomeSet.add(cat);
     }
     if (cvRow.formsNote) {
       biomeSearchText.add(cvRow.formsNote);
@@ -1164,18 +1205,41 @@ for (let num = 1; num <= 1025; num++) {
     maxBlocks: Number((hitboxH * 1.2).toFixed(2))
   };
 
+  // Collect all alternate form types & form search aliases for instant search
+  const allTypesSet = new Set(baseTypes);
+  const formSearchTokens = new Set();
+  const formList = [];
+  for (const f of forms) {
+    for (const ft of f.types || []) allTypesSet.add(ft);
+    formList.push([f.id, f.name]);
+    const fn = f.name.toLowerCase();
+    formSearchTokens.add(f.name);
+    if (f.category === 'mega') formSearchTokens.add('mega');
+    if (f.category === 'gmax') { formSearchTokens.add('gmax'); formSearchTokens.add('gigantamax'); }
+    if (/alola/.test(fn)) { formSearchTokens.add('alola'); formSearchTokens.add('alolan'); }
+    if (/galar/.test(fn)) { formSearchTokens.add('galar'); formSearchTokens.add('galarian'); }
+    if (/hisui/.test(fn)) { formSearchTokens.add('hisui'); formSearchTokens.add('hisuian'); }
+    if (/paldea/.test(fn)) { formSearchTokens.add('paldea'); formSearchTokens.add('paldean'); }
+    if (/primal/.test(fn)) formSearchTokens.add('primal');
+    if (/armored/.test(fn)) formSearchTokens.add('armored');
+    if (/shadow/.test(fn)) formSearchTokens.add('shadow');
+  }
+
   // Index entry (ultra-compact for fast boot & low RAM)
   dexIndex.push({
     id: num,
     slug: key,
     name: sp.name,
     types: baseTypes,
+    allTypes: [...allTypesSet],
     stats: baseStats,
     bst,
     gen,
     rarity: bestRarity,
     biomes: biomeCats,
     biomeSearch: [...biomeSearchText].join(' ').slice(0, 180),
+    formSearch: [...formSearchTokens].join(' '),
+    formList,
     hasMega: forms.some((f) => f.category === 'mega'),
     hasRegional: forms.some((f) => f.category === 'regional'),
     hasSpecial: forms.some((f) => f.category === 'special' || f.category === 'gmax'),

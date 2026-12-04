@@ -41,6 +41,7 @@ interface PokemonDetailViewProps {
   abilitiesDb: AbilitiesDatabase;
   isFav: boolean;
   spriteMode: SpriteMode;
+  initialVariantKey?: string | null;
   onSpriteModeChange: (mode: SpriteMode) => void;
   onBack: () => void;
   onSelectPokemon: (id: number) => void;
@@ -95,6 +96,7 @@ export function PokemonDetailView({
   abilitiesDb,
   isFav,
   spriteMode,
+  initialVariantKey,
   onSpriteModeChange,
   onBack,
   onSelectPokemon,
@@ -114,12 +116,13 @@ export function PokemonDetailView({
   const [spriteSource, setSpriteSource] = useState<string>('Cobblemon');
 
   useEffect(() => {
-    setSelectedVariantKey('base');
+    const matched = initialVariantKey && variants.some((v) => v.key === initialVariantKey) ? initialVariantKey : 'base';
+    setSelectedVariantKey(matched);
     setIsShiny(false);
     setPreviewTera(null);
     setSelectedAbilityId(undefined);
     setShowNeutralTypes(false);
-  }, [pokemon.id]);
+  }, [pokemon.id, initialVariantKey, variants]);
 
   // Tactical keyboard shortcuts (Left/Right nav, 1-4 tabs, S for Shiny)
   useEffect(() => {
