@@ -61,6 +61,7 @@ export const PokemonCard = memo(function PokemonCard({
             name={item.name}
             cobblemonSlug={item.slug}
             showdownSlug={item.slug}
+            implemented={item.implemented}
             mode={spriteMode}
           />
         </div>
@@ -157,6 +158,7 @@ export const PokemonCard = memo(function PokemonCard({
           name={item.name}
           cobblemonSlug={item.slug}
           showdownSlug={item.slug}
+          implemented={item.implemented}
           mode={spriteMode}
         />
         <span className="dex-bst-pill" title="Total de Status Base (BST)">

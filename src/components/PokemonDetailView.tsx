@@ -284,6 +284,7 @@ export function PokemonDetailView({
                 showdownSlug={variant.showdownSlug}
                 shiny={isShiny}
                 isBaseForm={variant.key === 'base'}
+                implemented={pokemon.implemented}
                 mode={spriteMode}
                 className="hero-sprite-img"
                 eager
@@ -337,7 +338,13 @@ export function PokemonDetailView({
                   <span className="mono" style={{ fontWeight: 800, color: 'var(--text-muted)' }}>
                     {formatDexNum(pokemon.id)} · Gen {pokemon.gen}
                   </span>
-                  {pokemon.implemented && <span className="mini-tag cobble">No Cobblemon</span>}
+                  {pokemon.implemented ? (
+                    <span className="mini-tag cobble">No Cobblemon</span>
+                  ) : (
+                    <span className="mini-tag regional">
+                      Cobbleverse · {pokemon.modelSource || 'Addon'}
+                    </span>
+                  )}
                   {pokemon.isLegendary && <span className="mini-tag legend">Lendário</span>}
                   {pokemon.isMythical && <span className="mini-tag legend">Mítico</span>}
                   {pokemon.isParadox && <span className="mini-tag regional">Paradoxo</span>}
@@ -569,6 +576,7 @@ export function PokemonDetailView({
             showdownSlug={variant.showdownSlug}
             shiny={isShiny}
             isBaseForm={variant.key === 'base'}
+            implemented={pokemon.implemented}
             mode={spriteMode}
             className="sticky-mini-sprite"
           />

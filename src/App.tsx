@@ -740,6 +740,7 @@ export function App() {
                           name={m.name}
                           cobblemonSlug={m.slug}
                           showdownSlug={m.slug}
+                          implemented={m.implemented}
                           mode={spriteMode}
                           className="spotlight-sprite"
                         />
@@ -908,6 +909,7 @@ export function App() {
                       name={p.name}
                       cobblemonSlug={p.slug}
                       showdownSlug={p.slug}
+                      implemented={p.implemented}
                       mode={spriteMode}
                       className="recent-pill-sprite"
                     />

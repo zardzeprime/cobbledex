@@ -157,20 +157,86 @@ export function SpawnsTab({ pokemon, onFilterBiome, onNotify }: SpawnsTabProps) 
             </div>
           </div>
           <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-            {pokemon.spawns.length} regra(s)
+            {pokemon.spawns.length > 0
+              ? `${pokemon.spawns.length} regra(s)`
+              : cv?.spawn
+              ? '1 regra (Cobbleverse)'
+              : '0 regras'}
           </span>
         </div>
 
         {pokemon.spawns.length === 0 ? (
-          <div className="empty-state" style={{ padding: '26px 16px' }}>
-            <MapPin size={22} style={{ color: 'var(--text-dim)' }} />
-            <strong>Sem spawn selvagem padrão no Cobblemon</strong>
-            <span style={{ fontSize: '0.83rem' }}>
-              {cv?.spawn
-                ? `No Cobbleverse, procure em: ${cv.spawn}${cv.condition ? ` (${cv.condition})` : ''}.`
-                : 'Obtido por evolução, ressurreição de fóssil, troca, evento ou estrutura exclusiva do Cobbleverse.'}
-            </span>
-          </div>
+          cv?.spawn ? (
+            <div className="spawn-cards-grid">
+              <article className="spawn-card">
+                <div className="spawn-card-head">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    {cvRarity && <span className={`rarity-pill ${cvRarity.cls}`}>{cvRarity.label}</span>}
+                    <span className="mini-tag regional">
+                      Cobbleverse · {cv.model || pokemon.modelSource || 'Modpack'}
+                    </span>
+                  </div>
+                  <span className="mono" style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                    Spawn do Modpack
+                  </span>
+                </div>
+
+                <div className="biome-chips">
+                  {cv.spawn
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean)
+                    .map((b) =>
+                      onFilterBiome ? (
+                        <button
+                          key={b}
+                          type="button"
+                          className="biome-chip"
+                          onClick={() => onFilterBiome(b)}
+                          title={`Filtrar Pokédex por ${b}`}
+                        >
+                          {b}
+                        </button>
+                      ) : (
+                        <span key={b} className="biome-chip">
+                          {b}
+                        </span>
+                      )
+                    )}
+                </div>
+
+                <div className="spawn-meta-grid">
+                  <div className="spawn-meta-item">
+                    <span className="spawn-meta-label">
+                      <Clock size={11} />
+                      Horário / Condição
+                    </span>
+                    <span className="spawn-meta-value">{cv.condition || 'Qualquer (via modpack)'}</span>
+                  </div>
+                  <div className="spawn-meta-item">
+                    <span className="spawn-meta-label">
+                      <Layers size={11} />
+                      Origem no Cobbleverse
+                    </span>
+                    <span className="spawn-meta-value">{cv.model || 'Cobbleverse Addon'}</span>
+                  </div>
+                </div>
+
+                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                  Adicionado no modpack <strong>Cobbleverse</strong> (não presente nos spawns padrão do Cobblemon base).
+                  Para atrair spawns <strong>Ultra-Raros</strong>, use <em>Poké Snacks</em> no bioma indicado.
+                </div>
+              </article>
+            </div>
+          ) : (
+            <div className="empty-state" style={{ padding: '26px 16px' }}>
+              <MapPin size={22} style={{ color: 'var(--text-dim)' }} />
+              <strong>Sem spawn selvagem direto</strong>
+              <span style={{ fontSize: '0.83rem' }}>
+                Obtido por evolução, ressurreição de fóssil, troca, evento ou estrutura exclusiva do Cobbleverse.
+              </span>
+            </div>
+          )
         ) : (
           <div className="spawn-cards-grid">
             {pokemon.spawns.map((sp) => {

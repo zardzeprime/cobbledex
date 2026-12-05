@@ -9,6 +9,7 @@ interface PokemonSpriteProps {
   showdownSlug: string;
   shiny?: boolean;
   isBaseForm?: boolean;
+  implemented?: boolean;
   mode?: SpriteMode;
   className?: string;
   eager?: boolean;
@@ -22,14 +23,15 @@ export function PokemonSprite({
   showdownSlug,
   shiny = false,
   isBaseForm = true,
+  implemented = true,
   mode = 'cobblemon',
   className = 'dex-sprite-img',
   eager = false,
   onSourceResolved
 }: PokemonSpriteProps) {
   const chain = useMemo(
-    () => buildSpriteChain({ dexId, cobblemonSlug, showdownSlug, shiny, isBaseForm, mode }),
-    [dexId, cobblemonSlug, showdownSlug, shiny, isBaseForm, mode]
+    () => buildSpriteChain({ dexId, cobblemonSlug, showdownSlug, shiny, isBaseForm, implemented, mode }),
+    [dexId, cobblemonSlug, showdownSlug, shiny, isBaseForm, implemented, mode]
   );
 
   const [idx, setIdx] = useState(0);
@@ -41,6 +43,15 @@ export function PokemonSprite({
   }, [chain]);
 
   const current = chain[idx];
+
+  const advanceFallback = () => {
+    if (idx + 1 < chain.length) {
+      setIdx(idx + 1);
+    } else {
+      setExhausted(true);
+      onSourceResolved?.('Offline');
+    }
+  };
 
   if (exhausted || !current) {
     return (
@@ -71,23 +82,26 @@ export function PokemonSprite({
 
   return (
     <img
+      key={current.url}
       src={current.url}
       alt={shiny ? `${name} Shiny` : name}
       className={`${className}${isPixel ? ' pixelated' : ''}`}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
       referrerPolicy="no-referrer"
-      onLoad={() => {
+      onLoad={(e) => {
+        // cobblemon.tools returns HTTP 200 with a 96x96 (340B) substitute placeholder for unrendered Pokémon
+        // while all real Cobblemon voxel sprites are 256x256. Detect and fall back seamlessly!
+        if (
+          current.source === 'Cobblemon' &&
+          (e.currentTarget.naturalWidth <= 96 || e.currentTarget.naturalHeight <= 96)
+        ) {
+          advanceFallback();
+          return;
+        }
         onSourceResolved?.(current.source);
       }}
-      onError={() => {
-        if (idx + 1 < chain.length) {
-          setIdx(idx + 1);
-        } else {
-          setExhausted(true);
-          onSourceResolved?.('Offline');
-        }
-      }}
+      onError={advanceFallback}
     />
   );
 }
