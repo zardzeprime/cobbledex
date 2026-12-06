@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import type { SpriteMode } from '../data/dataStore';
+import { extractMinEvolutionLevel } from '../data/journeyStore';
 import type { EvolutionNode } from '../types/pokemon';
 import { formatDexNum } from '../utils/variantHelpers';
 import { PokemonSprite } from './PokemonSprite';
@@ -9,6 +10,8 @@ interface EvolutionTreeProps {
   currentId: number;
   shiny?: boolean;
   spriteMode: SpriteMode;
+  levelCapEnabled?: boolean;
+  levelCap?: number;
   onSelectPokemon: (id: number) => void;
 }
 
@@ -17,6 +20,8 @@ function EvoBranch({
   currentId,
   shiny,
   spriteMode,
+  levelCapEnabled,
+  levelCap,
   onSelectPokemon,
   isRoot
 }: {
@@ -24,28 +29,43 @@ function EvoBranch({
   currentId: number;
   shiny: boolean;
   spriteMode: SpriteMode;
+  levelCapEnabled: boolean;
+  levelCap: number;
   onSelectPokemon: (id: number) => void;
   isRoot?: boolean;
 }) {
   const isCurrent = node.id === currentId;
+  const reqLevel = !isRoot ? extractMinEvolutionLevel(node.condition) : null;
+  const isLockedByCap = Boolean(levelCapEnabled && reqLevel !== null && reqLevel > levelCap);
+  const isUnlockedByCap = Boolean(levelCapEnabled && reqLevel !== null && reqLevel <= levelCap);
 
   return (
     <div className="evo-branch">
       {!isRoot && (
         <div className="evo-edge">
           <div className="evo-cond-pill">
-            <ArrowRight size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+            <ArrowRight size={14} style={{ color: isLockedByCap ? '#f87171' : 'var(--accent)', flexShrink: 0 }} />
             <span>
               {node.condition || 'Evolução especial'}
               {node.fromForm ? ` (${node.fromForm})` : ''}
             </span>
+            {isLockedByCap && (
+              <span className="cap-badge-locked" title={`Excede seu Level Cap atual (Nv. ${levelCap})`}>
+                🔒 Cap {levelCap}
+              </span>
+            )}
+            {isUnlockedByCap && (
+              <span className="cap-badge-ok" title={`Acessível dentro do Level Cap (Nv. ${levelCap})`}>
+                ✓ Cap OK
+              </span>
+            )}
           </div>
         </div>
       )}
 
       <button
         type="button"
-        className={`evo-node-card${isCurrent ? ' current' : ''}`}
+        className={`evo-node-card${isCurrent ? ' current' : ''}${isLockedByCap ? ' evo-node-locked' : ''}`}
         onClick={() => onSelectPokemon(node.id)}
       >
         <PokemonSprite
@@ -74,6 +94,8 @@ function EvoBranch({
               currentId={currentId}
               shiny={shiny}
               spriteMode={spriteMode}
+              levelCapEnabled={levelCapEnabled}
+              levelCap={levelCap}
               onSelectPokemon={onSelectPokemon}
             />
           ))}
@@ -88,6 +110,8 @@ export function EvolutionTree({
   currentId,
   shiny = false,
   spriteMode,
+  levelCapEnabled = false,
+  levelCap = 100,
   onSelectPokemon
 }: EvolutionTreeProps) {
   if (!trees.length) {
@@ -109,6 +133,8 @@ export function EvolutionTree({
           currentId={currentId}
           shiny={shiny}
           spriteMode={spriteMode}
+          levelCapEnabled={levelCapEnabled}
+          levelCap={levelCap}
           onSelectPokemon={onSelectPokemon}
           isRoot
         />

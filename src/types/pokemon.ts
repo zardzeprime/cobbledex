@@ -38,6 +38,10 @@ export interface DexIndexItem {
   formList?: [string, string][];
   dropSearch?: string;
   dropCount?: number;
+  abilityIds?: string[];
+  abilitySearch?: string;
+  roleTag?: string;
+  isFinalStage?: boolean;
   rideable?: boolean;
   rideModes?: string[];
   shoulderMountable?: boolean;
@@ -46,10 +50,13 @@ export interface DexIndexItem {
   hasRegional: boolean;
   hasSpecial: boolean;
   isLegendary: boolean;
+  isSubLegendary?: boolean;
   isMythical: boolean;
   isParadox: boolean;
   isUltraBeast: boolean;
   isStarter: boolean;
+  isFossil?: boolean;
+  isPseudoLegendary?: boolean;
   implemented: boolean;
   modelSource: string;
 }
@@ -193,9 +200,15 @@ export interface PokemonDetail {
   implemented: boolean;
   modelSource: string;
   isLegendary: boolean;
+  isSubLegendary?: boolean;
   isMythical: boolean;
   isParadox: boolean;
   isUltraBeast: boolean;
+  isStarter?: boolean;
+  isFossil?: boolean;
+  isPseudoLegendary?: boolean;
+  isFinalStage?: boolean;
+  roleTag?: string;
   shoulderMountable?: boolean;
   lightLevel?: number;
   riding?: PokemonRiding | null;

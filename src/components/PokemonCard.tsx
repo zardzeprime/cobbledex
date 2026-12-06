@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Compass, Lightbulb, Sparkles, Star } from 'lucide-react';
 import type { SpriteMode } from '../data/dataStore';
+import type { AppLang } from '../data/journeyStore';
 import { TYPE_META } from '../data/typesChart';
 import type { DexIndexItem } from '../types/pokemon';
 import { getBiomePedestal } from '../utils/biomeTheme';
@@ -12,6 +13,7 @@ interface PokemonCardProps {
   item: DexIndexItem;
   isFav: boolean;
   spriteMode: SpriteMode;
+  lang?: AppLang;
   compact?: boolean;
   onSelect: (item: DexIndexItem) => void;
   onToggleFav: (id: number) => void;
@@ -21,6 +23,7 @@ export const PokemonCard = memo(function PokemonCard({
   item,
   isFav,
   spriteMode,
+  lang = 'pt',
   compact = false,
   onSelect,
   onToggleFav
@@ -93,7 +96,7 @@ export const PokemonCard = memo(function PokemonCard({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
             <div className="types-row">
               {item.types.map((t) => (
-                <TypeBadge key={t} type={t} size="sm" />
+                <TypeBadge key={t} type={t} size="sm" lang={lang} />
               ))}
             </div>
             <span className="pixel-font" style={{ fontSize: '0.58rem', color: 'var(--text-dim)' }}>
@@ -132,8 +135,27 @@ export const PokemonCard = memo(function PokemonCard({
               REG
             </span>
           )}
-          {(item.isLegendary || item.isMythical) && (
-            <span className="mini-tag legend" title={item.isMythical ? 'Mítico' : 'Lendário'}>
+          {item.isPseudoLegendary && (
+            <span className="mini-tag cobble" title="Pseudo-Lendário (600 BST)">
+              600
+            </span>
+          )}
+          {item.isFossil && (
+            <span className="mini-tag regional" title="Pokémon Fóssil">
+              FÓS
+            </span>
+          )}
+          {(item.isLegendary || item.isMythical || item.isSubLegendary) && (
+            <span
+              className="mini-tag legend"
+              title={
+                item.isMythical
+                  ? 'Mítico'
+                  : item.isSubLegendary
+                  ? 'Sub-Lendário'
+                  : 'Lendário'
+              }
+            >
               ★
             </span>
           )}
@@ -200,7 +222,7 @@ export const PokemonCard = memo(function PokemonCard({
 
       <div className="types-row">
         {item.types.map((t) => (
-          <TypeBadge key={t} type={t} size="sm" />
+          <TypeBadge key={t} type={t} size="sm" lang={lang} />
         ))}
       </div>
 

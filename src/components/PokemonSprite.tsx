@@ -78,7 +78,7 @@ export function PokemonSprite({
     );
   }
 
-  const isPixel = mode === 'pixel' && current.source !== 'Cobblemon';
+  const isPixel = mode === 'animated' && !current.animated && current.source !== 'Cobblemon' && current.url.includes('/gen5');
 
   return (
     <img

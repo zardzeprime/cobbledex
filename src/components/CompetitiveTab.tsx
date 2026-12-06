@@ -3,13 +3,16 @@ import {
   Check,
   Copy,
   Flame,
+  Plus,
   Shield,
   Sparkles,
   Swords,
   Target,
   Zap
 } from 'lucide-react';
-import { TYPE_META } from '../data/typesChart';
+import { resolveHeldItemsList } from '../data/itemsCatalog';
+import type { AppLang } from '../data/journeyStore';
+import { TYPE_META, getTypeLabel } from '../data/typesChart';
 import type {
   AbilitiesDatabase,
   ActiveVariant,
@@ -18,6 +21,7 @@ import type {
   PokemonType
 } from '../types/pokemon';
 import { buildCompetitiveSetup } from '../utils/competitiveEngine';
+import { ItemChip } from './ItemChip';
 import { TypeBadge } from './TypeBadge';
 
 interface CompetitiveTabProps {
@@ -25,8 +29,12 @@ interface CompetitiveTabProps {
   variant: ActiveVariant;
   movesDb: MovesDatabase;
   abilitiesDb: AbilitiesDatabase;
+  lang?: AppLang;
+  levelCapEnabled?: boolean;
+  levelCap?: number;
   previewTera?: PokemonType | null;
   onSimulateTera?: (type: PokemonType | null) => void;
+  onAddToTeam?: (pokemon: PokemonDetail, variant: ActiveVariant) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -38,13 +46,22 @@ const TAG_STYLE: Record<string, { bg: string; color: string }> = {
   Prioridade: { bg: 'rgba(251, 191, 36, 0.18)', color: '#fbbf24' }
 };
 
+function extractMoveLevel(source: string): number | null {
+  const m = source.match(/Nv\.\s*(\d+)/i);
+  return m ? Number(m[1]) : null;
+}
+
 export function CompetitiveTab({
   pokemon,
   variant,
   movesDb,
   abilitiesDb,
+  lang = 'pt',
+  levelCapEnabled = false,
+  levelCap = 100,
   previewTera,
   onSimulateTera,
+  onAddToTeam,
   onNotify
 }: CompetitiveTabProps) {
   const [copied, setCopied] = useState(false);
@@ -52,6 +69,11 @@ export function CompetitiveTab({
   const build = useMemo(
     () => buildCompetitiveSetup(pokemon, variant, movesDb, abilitiesDb),
     [pokemon, variant, movesDb, abilitiesDb]
+  );
+
+  const heldItemChips = useMemo(
+    () => resolveHeldItemsList(build.item.enName || build.item.name, build.item.reason),
+    [build.item.enName, build.item.name, build.item.reason]
   );
 
   const handleCopyShowdown = async () => {
@@ -65,6 +87,15 @@ export function CompetitiveTab({
     }
   };
 
+  const abilityDisplay =
+    lang === 'en' ? build.ability.enName || build.ability.name : build.ability.name;
+  const abilityAlt =
+    build.ability.enName && build.ability.enName !== build.ability.name
+      ? lang === 'en'
+        ? build.ability.name
+        : build.ability.enName
+      : '';
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Main Setup Blueprint */}
@@ -73,29 +104,40 @@ export function CompetitiveTab({
           <div>
             <h2 className="panel-title">
               <Swords size={17} style={{ color: 'var(--accent)' }} />
-              Setup Competitivo Ideal — {pokemon.name}
+              Build Competitiva &amp; PvE Difícil — {pokemon.name}
               {variant.key !== 'base' ? ` (${variant.label})` : ''}
             </h2>
             <div className="panel-sub">
-              Função recomendada: <strong style={{ color: 'var(--text)' }}>{build.role}</strong>
+              Função no time: <strong style={{ color: 'var(--text)' }}>{build.role}</strong> · Split Físico/Especial da Gen 9 (Cobblemon)
             </div>
           </div>
 
-          <button type="button" className="icon-pill primary" onClick={handleCopyShowdown}>
-            {copied ? <Check size={14} /> : <Copy size={14} />}
-            <span>{copied ? 'Copiado!' : 'Exportar p/ Showdown'}</span>
-          </button>
+          <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+            {onAddToTeam && (
+              <button
+                type="button"
+                className="icon-pill active"
+                onClick={() => onAddToTeam(pokemon, variant)}
+              >
+                <Plus size={14} />
+                <span>Enviar ao Team Builder</span>
+              </button>
+            )}
+            <button type="button" className="icon-pill primary" onClick={handleCopyShowdown}>
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              <span>{copied ? 'Copiado!' : 'Exportar Showdown'}</span>
+            </button>
+          </div>
         </div>
 
         <div className="comp-summary-grid">
           <div className="comp-kpi">
             <span className="comp-kpi-label">Item Segurado (Held Item)</span>
-            <span className="comp-kpi-val" style={{ color: 'var(--accent)' }}>
-              {build.item.name}
-            </span>
-            {build.item.enName && build.item.enName !== build.item.name && (
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>{build.item.enName}</span>
-            )}
+            <div className="item-chips-row">
+              {heldItemChips.map((it) => (
+                <ItemChip key={it.id + it.enName} item={it} lang={lang} />
+              ))}
+            </div>
             <span className="comp-kpi-desc">{build.item.reason}</span>
           </div>
 
@@ -104,10 +146,10 @@ export function CompetitiveTab({
               Habilidade Recomendada {build.ability.hidden ? '· Oculta (HA)' : ''}
             </span>
             <span className="comp-kpi-val" style={{ color: 'var(--accent-2)' }}>
-              {build.ability.name}
+              {abilityDisplay}
             </span>
-            {build.ability.enName && build.ability.enName !== build.ability.name && (
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>{build.ability.enName}</span>
+            {abilityAlt && (
+              <span style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>{abilityAlt}</span>
             )}
             <span className="comp-kpi-desc">{build.ability.desc}</span>
           </div>
@@ -115,8 +157,10 @@ export function CompetitiveTab({
           <div className="comp-kpi">
             <span className="comp-kpi-label">Nature Ideal</span>
             <span className="comp-kpi-val">
-              {build.nature.name}
-              {build.nature.enName && build.nature.enName !== build.nature.name ? ` (${build.nature.enName})` : ''}{' '}
+              {lang === 'en' ? build.nature.enName || build.nature.name : build.nature.name}
+              {build.nature.enName && build.nature.enName !== build.nature.name
+                ? ` (${lang === 'en' ? build.nature.name : build.nature.enName})`
+                : ''}{' '}
               <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--accent)' }}>
                 (+{build.nature.plus} / -{build.nature.minus})
               </span>
@@ -141,7 +185,7 @@ export function CompetitiveTab({
         <div className="panel-header">
           <h3 className="panel-title">
             <Zap size={17} style={{ color: 'var(--warning)' }} />
-            Melhores Golpes (Moveset Principal)
+            4 Golpes Recomendados (Split Físico / Especial / Status — Gen 9)
           </h3>
           <span className="panel-sub">Selecionados diretamente do learnset real do Cobblemon</span>
         </div>
@@ -149,35 +193,62 @@ export function CompetitiveTab({
         <div className="comp-moves-grid">
           {build.moves.map((m, idx) => {
             const tagCol = TAG_STYLE[m.tag] || TAG_STYLE.Cobertura;
+            const mvLvl = extractMoveLevel(m.source);
+            const lockedByCap = Boolean(levelCapEnabled && mvLvl !== null && mvLvl > levelCap);
+            const primaryMoveName = lang === 'en' ? m.enName || m.name : m.name;
+            const altMoveName =
+              m.enName && m.enName.toLowerCase() !== m.name.toLowerCase()
+                ? lang === 'en'
+                  ? m.name
+                  : m.enName
+                : '';
+
             return (
               <div key={m.id} className="comp-move-card">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
                   <span style={{ fontWeight: 800, fontSize: '0.92rem', display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap' }}>
                     <span className="move-slot-num">0{idx + 1}</span>
-                    <span>{m.name}</span>
-                    {m.enName && m.enName.toLowerCase() !== m.name.toLowerCase() && (
+                    <span>{primaryMoveName}</span>
+                    {altMoveName && (
                       <span style={{ fontSize: '0.7rem', fontWeight: 500, color: 'var(--text-dim)', marginLeft: 5 }}>
-                        ({m.enName})
+                        ({altMoveName})
                       </span>
                     )}
                   </span>
-                  <span
-                    style={{
-                      fontSize: '0.65rem',
-                      fontWeight: 800,
-                      padding: '2px 7px',
-                      borderRadius: 6,
-                      background: tagCol.bg,
-                      color: tagCol.color
-                    }}
-                  >
-                    {m.tag}
-                  </span>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    {lockedByCap && (
+                      <span className="cap-badge-locked" title={`Aprende no Nv. ${mvLvl} (acima do Cap Nv. ${levelCap})`}>
+                        🔒 Cap {levelCap}
+                      </span>
+                    )}
+                    <span
+                      style={{
+                        fontSize: '0.65rem',
+                        fontWeight: 800,
+                        padding: '2px 7px',
+                        borderRadius: 6,
+                        background: tagCol.bg,
+                        color: tagCol.color
+                      }}
+                    >
+                      {m.tag}
+                    </span>
+                  </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <TypeBadge type={m.type} size="sm" />
+                  <TypeBadge type={m.type} size="sm" lang={lang} />
                   <span className={`cat-badge cat-${m.category}`}>
-                    {m.category === 'P' ? 'Físico' : m.category === 'S' ? 'Especial' : 'Status'}
+                    {lang === 'en'
+                      ? m.category === 'P'
+                        ? 'Physical'
+                        : m.category === 'S'
+                        ? 'Special'
+                        : 'Status'
+                      : m.category === 'P'
+                      ? 'Físico'
+                      : m.category === 'S'
+                      ? 'Especial'
+                      : 'Status'}
                   </span>
                   {m.power > 0 && (
                     <span className="mono" style={{ fontSize: '0.75rem', fontWeight: 800 }}>
@@ -203,8 +274,10 @@ export function CompetitiveTab({
             </span>
             {build.alternatives.map((alt) => (
               <span key={alt.id} className="meta-chip">
-                <strong>{alt.name}</strong>
-                <span style={{ color: TYPE_META[alt.type].color }}>({TYPE_META[alt.type].pt})</span>
+                <strong>{lang === 'en' ? alt.enName || alt.name : alt.name}</strong>
+                <span style={{ color: TYPE_META[alt.type].color }}>
+                  ({getTypeLabel(alt.type, lang)})
+                </span>
               </span>
             ))}
           </div>
@@ -290,7 +363,7 @@ export function CompetitiveTab({
                 <div key={idx} className={`tera-card${isSim ? ' active' : ''}`}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <TypeBadge type={tera.type} labelPrefix="Tera" />
+                      <TypeBadge type={tera.type} lang={lang} labelPrefix="Tera" />
                       <span style={{ fontSize: '0.73rem', fontWeight: 800, color: idx === 0 ? '#fb923c' : 'var(--accent)' }}>
                         {tera.role}
                       </span>
@@ -321,7 +394,7 @@ export function CompetitiveTab({
               </div>
               <div className="types-row">
                 {build.synergyTypes.map((st) => (
-                  <TypeBadge key={st} type={st} size="sm" />
+                  <TypeBadge key={st} type={st} size="sm" lang={lang} />
                 ))}
               </div>
             </div>
@@ -356,37 +429,42 @@ export function CompetitiveTab({
               <div key={cov.weaknessType} className="coverage-card">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-                    Contra {TYPE_META[cov.weaknessType].pt}
+                    Contra {getTypeLabel(cov.weaknessType, lang)}
                   </span>
                   <TypeBadge
                     type={cov.weaknessType}
                     size="sm"
+                    lang={lang}
                     multiplier={`${cov.multiplier}×`}
                   />
                 </div>
 
                 {cov.bestMoves.length > 0 ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                    {cov.bestMoves.map((bm) => (
-                      <div
-                        key={bm.id}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 6,
-                          fontSize: '0.79rem'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <strong>{bm.name}</strong>
-                          <TypeBadge type={bm.type} size="sm" />
+                    {cov.bestMoves.map((bm) => {
+                      const mv = movesDb[bm.id];
+                      const bmName = lang === 'en' ? mv?.[8] || bm.name : bm.name;
+                      return (
+                        <div
+                          key={bm.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 6,
+                            fontSize: '0.79rem'
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <strong>{bmName}</strong>
+                            <TypeBadge type={bm.type} size="sm" lang={lang} />
+                          </div>
+                          <span className="mono" style={{ fontSize: '0.71rem', color: 'var(--text-dim)' }}>
+                            BP {bm.power} · {bm.source}
+                          </span>
                         </div>
-                        <span className="mono" style={{ fontSize: '0.71rem', color: 'var(--text-dim)' }}>
-                          BP {bm.power} · {bm.source}
-                        </span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <div style={{ fontSize: '0.77rem', color: 'var(--warning)' }}>

@@ -959,6 +959,57 @@ const STARTER_IDS = new Set([
   906, 907, 908, 909, 910, 911, 912, 913, 914
 ]);
 
+const FOSSIL_IDS = new Set([
+  138, 139, 140, 141, 142,
+  345, 346, 347, 348,
+  408, 409, 410, 411,
+  564, 565, 566, 567,
+  696, 697, 698, 699,
+  880, 881, 882, 883
+]);
+
+const PSEUDO_LEGENDARY_IDS = new Set([
+  147, 148, 149,
+  246, 247, 248,
+  371, 372, 373, 374, 375, 376,
+  443, 444, 445,
+  633, 634, 635,
+  704, 705, 706,
+  782, 783, 784,
+  885, 886, 887,
+  996, 997, 998
+]);
+
+const SUB_LEGENDARY_IDS = new Set([
+  144, 145, 146,
+  243, 244, 245,
+  377, 378, 379, 380, 381,
+  480, 481, 482, 485, 486, 488,
+  638, 639, 640, 641, 642, 645,
+  772, 773, 785, 786, 787, 788,
+  891, 892, 894, 895, 896, 897, 905,
+  1001, 1002, 1003, 1004, 1014, 1015, 1016, 1017
+]);
+
+function computeQuickRoleTag(stats, abilities) {
+  const [hp, atk, def, spa, spd, spe] = stats;
+  const hasPower = abilities.some((a) => a.id === 'hugepower' || a.id === 'purepower');
+  const effAtk = hasPower ? atk * 1.85 : atk;
+  const maxOff = Math.max(effAtk, spa);
+  const totalBulk = hp + def + spd;
+  if (maxOff >= 95 || (maxOff >= 80 && spe >= 90) || maxOff >= totalBulk * 0.36) {
+    if (Math.abs(effAtk - spa) <= 10 && effAtk >= 95 && spa >= 95 && spe >= 85) {
+      return 'Atacante Misto';
+    }
+    if (effAtk >= spa) {
+      return spe >= 85 ? 'Sweeper Físico' : 'Wallbreaker Físico';
+    }
+    return spe >= 85 ? 'Sweeper Especial' : 'Wallbreaker Especial';
+  }
+  if (spe >= 95) return 'Suporte / Pivot';
+  return def >= spd ? 'Muralha Física' : 'Muralha Especial';
+}
+
 const dexIndex = [];
 const chunksByGen = { 1: {}, 2: {}, 3: {}, 4: {}, 5: {}, 6: {}, 7: {}, 8: {}, 9: {} };
 const biomeCounts = {};
@@ -992,12 +1043,17 @@ for (let num = 1; num <= 1025; num++) {
   const hitboxH = Number(((sp.hitbox?.height ?? Math.max(0.6, heightM)) * baseScale).toFixed(2));
   const hitboxW = Number(((sp.hitbox?.width ?? 0.8) * baseScale).toFixed(2));
 
-  // Labels (legendary / mythical / ultra_beast / paradox)
+  // Labels (legendary / sub-legendary / mythical / ultra_beast / paradox / fossil / pseudo-legendary)
   const labels = (sp.labels || []).map((l) => String(l).toLowerCase());
-  const isLegendary = labels.includes('legendary') || labels.includes('restricted');
+  const isSubLegendary = SUB_LEGENDARY_IDS.has(num);
+  const isLegendary = labels.includes('legendary') || labels.includes('restricted') || isSubLegendary;
   const isMythical = labels.includes('mythical');
   const isParadox = labels.includes('paradox');
   const isUltraBeast = labels.includes('ultra_beast');
+  const isFossil = FOSSIL_IDS.has(num);
+  const isPseudoLegendary = PSEUDO_LEGENDARY_IDS.has(num);
+  const isStarter = STARTER_IDS.has(num);
+  const isFinalStage = !(sp.evolutions && sp.evolutions.length > 0);
 
   // Forms: combine Cobblemon forms + Showdown forms (Megas, Regional, Primal, Gmax, Special)
   const formsMap = new Map();
@@ -1358,6 +1414,24 @@ for (let num = 1; num <= 1025; num++) {
   }
   const rideModes = riding ? riding.modes.map((m) => m.mode) : [];
 
+  // Ability search tokens (PT-BR + EN) & competitive role tag for fuzzy search & Team Builder
+  const allAbIdsSet = new Set(baseAbilities.map((a) => a.id));
+  for (const f of forms) {
+    for (const fa of f.abilities || []) allAbIdsSet.add(fa.id);
+  }
+  const abilityIds = baseAbilities.map((a) => a.id);
+  const abilitySearchTokens = new Set();
+  for (const abId of allAbIdsSet) {
+    const info = abilitiesDb[abId];
+    if (info) {
+      if (info[0]) abilitySearchTokens.add(info[0]);
+      if (info[3]) abilitySearchTokens.add(info[3]);
+    } else {
+      abilitySearchTokens.add(abId);
+    }
+  }
+  const roleTag = computeQuickRoleTag(baseStats, baseAbilities);
+
   // Index entry (ultra-compact for fast boot & low RAM)
   dexIndex.push({
     id: num,
@@ -1375,6 +1449,10 @@ for (let num = 1; num <= 1025; num++) {
     formList,
     dropSearch: [...dropSearchTokens].join(' '),
     dropCount: drops.length,
+    abilityIds,
+    abilitySearch: [...abilitySearchTokens].join(' '),
+    roleTag,
+    isFinalStage,
     rideable: Boolean(riding),
     rideModes,
     shoulderMountable,
@@ -1383,10 +1461,13 @@ for (let num = 1; num <= 1025; num++) {
     hasRegional: forms.some((f) => f.category === 'regional'),
     hasSpecial: forms.some((f) => f.category === 'special' || f.category === 'gmax'),
     isLegendary,
+    isSubLegendary,
     isMythical,
     isParadox,
     isUltraBeast,
-    isStarter: STARTER_IDS.has(num),
+    isStarter,
+    isFossil,
+    isPseudoLegendary,
     implemented: Boolean(sp.implemented),
     modelSource: cvRow?.model || (sp.implemented ? 'Cobblemon' : 'Cobbleverse')
   });
@@ -1414,9 +1495,15 @@ for (let num = 1; num <= 1025; num++) {
     implemented: Boolean(sp.implemented),
     modelSource: cvRow?.model || (sp.implemented ? 'Cobblemon' : 'Cobbleverse'),
     isLegendary,
+    isSubLegendary,
     isMythical,
     isParadox,
     isUltraBeast,
+    isStarter,
+    isFossil,
+    isPseudoLegendary,
+    isFinalStage,
+    roleTag,
     shoulderMountable,
     lightLevel,
     riding,

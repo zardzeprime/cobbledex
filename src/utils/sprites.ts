@@ -3,6 +3,7 @@ import type { SpriteMode } from '../data/dataStore';
 export interface SpriteCandidate {
   url: string;
   source: 'Cobblemon' | 'Showdown' | 'PokéAPI';
+  animated?: boolean;
 }
 
 export interface SpriteQuery {
@@ -16,11 +17,12 @@ export interface SpriteQuery {
 }
 
 /**
- * Builds an ordered fallback chain of sprite URLs.
- * - Normal base-form mode prioritizes official Cobblemon voxel renders (256x256) from cobblemon.tools
- *   when implemented in Cobblemon, automatically falling back to Pokémon Showdown HOME/Dex and PokéAPI.
- * - Alternate forms (Regional, Mega, Gmax, Special) & Shiny variants go directly to Showdown HOME / PokéAPI
- *   because cobblemon.tools serves only base non-shiny sprites (and returns 96x96 placeholders for unimplemented species).
+ * Builds an ordered fallback chain of sprite URLs with zero broken images:
+ * - 'cobblemon': Official Cobblemon 3D voxel render (when base non-shiny & implemented),
+ *   gracefully falling back to Showdown HOME & PokéAPI Official Artwork.
+ * - 'official': High-definition Official Artwork / HOME render (great for esports cards).
+ * - 'animated': Pokémon Showdown animated battle sprites (ani / ani-shiny GIFs) with
+ *   Gen 5 classic sprite & HOME fallback for Gen 9 / Legends Z-A custom Megas.
  */
 export function buildSpriteChain(q: SpriteQuery): SpriteCandidate[] {
   const {
@@ -35,14 +37,18 @@ export function buildSpriteChain(q: SpriteQuery): SpriteCandidate[] {
   const list: SpriteCandidate[] = [];
   const seen = new Set<string>();
 
-  const add = (url: string, source: SpriteCandidate['source']) => {
+  const add = (url: string, source: SpriteCandidate['source'], animated = false) => {
     if (!url || seen.has(url)) return;
     seen.add(url);
-    list.push({ url, source });
+    list.push({ url, source, animated });
   };
 
   const canUseCobbleTools = isBaseForm && !shiny && implemented;
   const cobbleUrl = `https://cobblemon.tools/pokedex/pokemon/${cobblemonSlug}/sprite.png`;
+
+  const sdAni = shiny
+    ? `https://play.pokemonshowdown.com/sprites/ani-shiny/${showdownSlug}.gif`
+    : `https://play.pokemonshowdown.com/sprites/ani/${showdownSlug}.gif`;
   const sdHome = shiny
     ? `https://play.pokemonshowdown.com/sprites/home-shiny/${showdownSlug}.png`
     : `https://play.pokemonshowdown.com/sprites/home/${showdownSlug}.png`;
@@ -64,11 +70,18 @@ export function buildSpriteChain(q: SpriteQuery): SpriteCandidate[] {
     : `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${dexId}.png`;
 
   if (shiny) {
-    // Shiny sprites: Showdown HOME Shiny -> PokéAPI HOME Shiny (base) -> Showdown Dex/Gen5 Shiny -> PokéAPI Artwork/Pixel
-    if (mode === 'pixel') {
+    if (mode === 'animated') {
+      add(sdAni, 'Showdown', true);
       add(sdGen5, 'Showdown');
       if (isBaseForm) add(pokeapiPixel, 'PokéAPI');
       add(sdHome, 'Showdown');
+      if (isBaseForm) add(pokeapiHome, 'PokéAPI');
+    } else if (mode === 'official') {
+      if (isBaseForm) add(pokeapiArt, 'PokéAPI');
+      add(sdHome, 'Showdown');
+      if (isBaseForm) add(pokeapiHome, 'PokéAPI');
+      add(sdDex, 'Showdown');
+      add(sdGen5, 'Showdown');
     } else {
       add(sdHome, 'Showdown');
       if (isBaseForm) add(pokeapiHome, 'PokéAPI');
@@ -77,7 +90,7 @@ export function buildSpriteChain(q: SpriteQuery): SpriteCandidate[] {
       add(sdGen5, 'Showdown');
       if (isBaseForm) add(pokeapiPixel, 'PokéAPI');
     }
-    // Ultimate fallback if an exotic Mega/custom form lacks a shiny sprite
+    // Ultimate safety fallback if an exotic Mega/custom form lacks a shiny sprite
     add(`https://play.pokemonshowdown.com/sprites/home/${showdownSlug}.png`, 'Showdown');
     add(pokeapiHome, 'PokéAPI');
     add(pokeapiArt, 'PokéAPI');
@@ -92,7 +105,6 @@ export function buildSpriteChain(q: SpriteQuery): SpriteCandidate[] {
     if (isBaseForm) add(pokeapiHome, 'PokéAPI');
     add(sdGen5, 'Showdown');
     if (isBaseForm) add(pokeapiPixel, 'PokéAPI');
-    // Final safety fallback for custom Cobbleverse forms (e.g. Armored Mewtwo / Shadow Lugia)
     if (!isBaseForm) {
       add(pokeapiHome, 'PokéAPI');
       add(pokeapiArt, 'PokéAPI');
@@ -106,12 +118,13 @@ export function buildSpriteChain(q: SpriteQuery): SpriteCandidate[] {
     add(sdGen5, 'Showdown');
     if (!isBaseForm) add(pokeapiArt, 'PokéAPI');
   } else {
-    // pixel
+    // animated (Showdown Ani GIF -> Gen5 Classic -> PokéAPI Pixel -> HOME)
+    add(sdAni, 'Showdown', true);
     add(sdGen5, 'Showdown');
     if (isBaseForm) add(pokeapiPixel, 'PokéAPI');
     add(sdDex, 'Showdown');
-    if (canUseCobbleTools) add(cobbleUrl, 'Cobblemon');
     add(sdHome, 'Showdown');
+    if (isBaseForm) add(pokeapiArt, 'PokéAPI');
     if (!isBaseForm) add(pokeapiPixel, 'PokéAPI');
   }
 

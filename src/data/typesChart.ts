@@ -9,6 +9,7 @@ export const ALL_TYPES: PokemonType[] = [
 export interface TypeMeta {
   id: PokemonType;
   pt: string;
+  en: string;
   short: string;
   color: string;
   bg: string;
@@ -16,25 +17,29 @@ export interface TypeMeta {
 }
 
 export const TYPE_META: Record<PokemonType, TypeMeta> = {
-  normal:   { id: 'normal',   pt: 'Normal',    short: 'NOR', color: '#cbd5e1', bg: 'rgba(148, 163, 184, 0.22)', border: 'rgba(148, 163, 184, 0.5)' },
-  fire:     { id: 'fire',     pt: 'Fogo',      short: 'FOG', color: '#fb923c', bg: 'rgba(249, 115, 22, 0.22)',  border: 'rgba(249, 115, 22, 0.55)' },
-  water:    { id: 'water',    pt: 'Água',      short: 'ÁGU', color: '#60a5fa', bg: 'rgba(59, 130, 246, 0.22)',  border: 'rgba(59, 130, 246, 0.55)' },
-  grass:    { id: 'grass',    pt: 'Planta',    short: 'PLA', color: '#4ade80', bg: 'rgba(34, 197, 94, 0.22)',   border: 'rgba(34, 197, 94, 0.55)' },
-  electric: { id: 'electric', pt: 'Elétrico',  short: 'ELÉ', color: '#facc15', bg: 'rgba(234, 179, 8, 0.22)',   border: 'rgba(234, 179, 8, 0.55)' },
-  ice:      { id: 'ice',      pt: 'Gelo',      short: 'GEL', color: '#67e8f9', bg: 'rgba(6, 182, 212, 0.22)',   border: 'rgba(6, 182, 212, 0.55)' },
-  fighting: { id: 'fighting', pt: 'Lutador',   short: 'LUT', color: '#f87171', bg: 'rgba(220, 38, 38, 0.24)',   border: 'rgba(239, 68, 68, 0.55)' },
-  poison:   { id: 'poison',   pt: 'Venenoso',  short: 'VEN', color: '#c084fc', bg: 'rgba(168, 85, 247, 0.22)',  border: 'rgba(168, 85, 247, 0.55)' },
-  ground:   { id: 'ground',   pt: 'Terrestre', short: 'TER', color: '#e5b869', bg: 'rgba(202, 138, 4, 0.24)',   border: 'rgba(217, 119, 6, 0.55)' },
-  flying:   { id: 'flying',   pt: 'Voador',    short: 'VOA', color: '#93c5fd', bg: 'rgba(129, 140, 248, 0.22)', border: 'rgba(129, 140, 248, 0.55)' },
-  psychic:  { id: 'psychic',  pt: 'Psíquico',  short: 'PSI', color: '#f472b6', bg: 'rgba(236, 72, 153, 0.22)',  border: 'rgba(236, 72, 153, 0.55)' },
-  bug:      { id: 'bug',      pt: 'Inseto',    short: 'INS', color: '#a3e635', bg: 'rgba(132, 204, 22, 0.22)',  border: 'rgba(132, 204, 22, 0.55)' },
-  rock:     { id: 'rock',     pt: 'Pedra',     short: 'PED', color: '#d6bc8b', bg: 'rgba(161, 136, 95, 0.26)',  border: 'rgba(180, 154, 108, 0.55)' },
-  ghost:    { id: 'ghost',    pt: 'Fantasma',  short: 'FAN', color: '#a78bfa', bg: 'rgba(124, 58, 237, 0.24)',  border: 'rgba(139, 92, 246, 0.55)' },
-  dragon:   { id: 'dragon',   pt: 'Dragão',    short: 'DRA', color: '#818cf8', bg: 'rgba(99, 102, 241, 0.24)',  border: 'rgba(99, 102, 241, 0.55)' },
-  dark:     { id: 'dark',     pt: 'Sombrio',   short: 'SOM', color: '#a8a29e', bg: 'rgba(87, 83, 78, 0.34)',    border: 'rgba(120, 113, 108, 0.58)' },
-  steel:    { id: 'steel',    pt: 'Metálico',  short: 'MET', color: '#94a3b8', bg: 'rgba(100, 116, 139, 0.26)', border: 'rgba(148, 163, 184, 0.55)' },
-  fairy:    { id: 'fairy',    pt: 'Fada',      short: 'FAD', color: '#f9a8d4', bg: 'rgba(244, 114, 182, 0.22)', border: 'rgba(244, 114, 182, 0.55)' }
+  normal:   { id: 'normal',   pt: 'Normal',    en: 'Normal',   short: 'NOR', color: '#cbd5e1', bg: 'rgba(148, 163, 184, 0.18)', border: 'rgba(148, 163, 184, 0.45)' },
+  fire:     { id: 'fire',     pt: 'Fogo',      en: 'Fire',     short: 'FOG', color: '#fb923c', bg: 'rgba(249, 115, 22, 0.18)',  border: 'rgba(249, 115, 22, 0.50)' },
+  water:    { id: 'water',    pt: 'Água',      en: 'Water',    short: 'ÁGU', color: '#60a5fa', bg: 'rgba(59, 130, 246, 0.18)',  border: 'rgba(59, 130, 246, 0.50)' },
+  grass:    { id: 'grass',    pt: 'Planta',    en: 'Grass',    short: 'PLA', color: '#4ade80', bg: 'rgba(34, 197, 94, 0.18)',   border: 'rgba(34, 197, 94, 0.50)' },
+  electric: { id: 'electric', pt: 'Elétrico',  en: 'Electric', short: 'ELÉ', color: '#facc15', bg: 'rgba(234, 179, 8, 0.18)',   border: 'rgba(234, 179, 8, 0.50)' },
+  ice:      { id: 'ice',      pt: 'Gelo',      en: 'Ice',      short: 'GEL', color: '#67e8f9', bg: 'rgba(6, 182, 212, 0.18)',   border: 'rgba(6, 182, 212, 0.50)' },
+  fighting: { id: 'fighting', pt: 'Lutador',   en: 'Fighting', short: 'LUT', color: '#f87171', bg: 'rgba(220, 38, 38, 0.20)',   border: 'rgba(239, 68, 68, 0.50)' },
+  poison:   { id: 'poison',   pt: 'Venenoso',  en: 'Poison',   short: 'VEN', color: '#c084fc', bg: 'rgba(168, 85, 247, 0.18)',  border: 'rgba(168, 85, 247, 0.50)' },
+  ground:   { id: 'ground',   pt: 'Terrestre', en: 'Ground',   short: 'TER', color: '#e5b869', bg: 'rgba(202, 138, 4, 0.20)',   border: 'rgba(217, 119, 6, 0.50)' },
+  flying:   { id: 'flying',   pt: 'Voador',    en: 'Flying',   short: 'VOA', color: '#93c5fd', bg: 'rgba(129, 140, 248, 0.18)', border: 'rgba(129, 140, 248, 0.50)' },
+  psychic:  { id: 'psychic',  pt: 'Psíquico',  en: 'Psychic',  short: 'PSI', color: '#f472b6', bg: 'rgba(236, 72, 153, 0.18)',  border: 'rgba(236, 72, 153, 0.50)' },
+  bug:      { id: 'bug',      pt: 'Inseto',    en: 'Bug',      short: 'INS', color: '#a3e635', bg: 'rgba(132, 204, 22, 0.18)',  border: 'rgba(132, 204, 22, 0.50)' },
+  rock:     { id: 'rock',     pt: 'Pedra',     en: 'Rock',     short: 'PED', color: '#d6bc8b', bg: 'rgba(161, 136, 95, 0.22)',  border: 'rgba(180, 154, 108, 0.50)' },
+  ghost:    { id: 'ghost',    pt: 'Fantasma',  en: 'Ghost',    short: 'FAN', color: '#a78bfa', bg: 'rgba(124, 58, 237, 0.20)',  border: 'rgba(139, 92, 246, 0.50)' },
+  dragon:   { id: 'dragon',   pt: 'Dragão',    en: 'Dragon',   short: 'DRA', color: '#818cf8', bg: 'rgba(99, 102, 241, 0.20)',  border: 'rgba(99, 102, 241, 0.50)' },
+  dark:     { id: 'dark',     pt: 'Sombrio',   en: 'Dark',     short: 'SOM', color: '#a8a29e', bg: 'rgba(87, 83, 78, 0.28)',    border: 'rgba(120, 113, 108, 0.52)' },
+  steel:    { id: 'steel',    pt: 'Metálico',  en: 'Steel',    short: 'MET', color: '#94a3b8', bg: 'rgba(100, 116, 139, 0.22)', border: 'rgba(148, 163, 184, 0.50)' },
+  fairy:    { id: 'fairy',    pt: 'Fada',      en: 'Fairy',    short: 'FAD', color: '#f9a8d4', bg: 'rgba(244, 114, 182, 0.18)', border: 'rgba(244, 114, 182, 0.50)' }
 };
+
+export function getTypeLabel(type: PokemonType, lang: 'pt' | 'en' = 'pt'): string {
+  return lang === 'en' ? TYPE_META[type].en : TYPE_META[type].pt;
+}
 
 // Offensive effectiveness chart: ATTACK_CHART[attacker][defender] = multiplier
 export const ATTACK_CHART: Record<PokemonType, Partial<Record<PokemonType, number>>> = {

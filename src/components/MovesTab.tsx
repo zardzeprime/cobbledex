@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpDown, Search, Sparkles } from 'lucide-react';
-import { ALL_TYPES, TYPE_META } from '../data/typesChart';
+import { ArrowUpDown, Lock, Search, Sparkles } from 'lucide-react';
+import type { AppLang } from '../data/journeyStore';
+import { ALL_TYPES, TYPE_META, getTypeLabel } from '../data/typesChart';
 import type {
   ActiveVariant,
   MoveCategory,
@@ -15,13 +16,17 @@ type MoveSortKey = 'learn' | 'name' | 'power' | 'accuracy' | 'pp';
 interface MovesTabProps {
   variant: ActiveVariant;
   movesDb: MovesDatabase;
+  lang?: AppLang;
+  levelCapEnabled?: boolean;
+  levelCap?: number;
 }
 
-const CAT_LABEL: Record<MoveCategory, string> = {
-  P: 'Físico',
-  S: 'Especial',
-  T: 'Status'
-};
+function getCatLabel(cat: MoveCategory, lang: AppLang): string {
+  if (lang === 'en') {
+    return cat === 'P' ? 'Physical' : cat === 'S' ? 'Special' : 'Status';
+  }
+  return cat === 'P' ? 'Físico' : cat === 'S' ? 'Especial' : 'Status';
+}
 
 function powerBarColor(power: number): string {
   if (power >= 110) return '#38bdf8';
@@ -30,12 +35,19 @@ function powerBarColor(power: number): string {
   return '#fb923c';
 }
 
-export function MovesTab({ variant, movesDb }: MovesTabProps) {
+export function MovesTab({
+  variant,
+  movesDb,
+  lang = 'pt',
+  levelCapEnabled = false,
+  levelCap = 100
+}: MovesTabProps) {
   const [sourceTab, setSourceTab] = useState<MoveSourceTab>('levelUp');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<PokemonType | 'all'>('all');
   const [catFilter, setCatFilter] = useState<MoveCategory | 'all'>('all');
   const [stabOnly, setStabOnly] = useState(false);
+  const [withinCapOnly, setWithinCapOnly] = useState(false);
   const [sortBy, setSortBy] = useState<MoveSortKey>('learn');
   const [sortAsc, setSortAsc] = useState(true);
 
@@ -45,6 +57,16 @@ export function MovesTab({ variant, movesDb }: MovesTabProps) {
     variant.moves.tm.length +
     variant.moves.egg.length +
     variant.moves.tutor.length;
+
+  const levelCapStats = useMemo(() => {
+    let unlocked = 0;
+    let locked = 0;
+    for (const [lvl] of variant.moves.levelUp) {
+      if (lvl <= levelCap) unlocked++;
+      else locked++;
+    }
+    return { unlocked, locked };
+  }, [variant.moves.levelUp, levelCap]);
 
   const tabs: { key: MoveSourceTab; label: string; count: number }[] = [
     { key: 'levelUp', label: 'Por Nível', count: variant.moves.levelUp.length },
@@ -61,9 +83,11 @@ export function MovesTab({ variant, movesDb }: MovesTabProps) {
       rowKey: string;
       learnLabel: string;
       learnOrder: number;
+      learnLevel: number | null;
+      capLocked: boolean;
       id: string;
-      name: string;
-      enName?: string;
+      primaryName: string;
+      secondaryName?: string;
       type: PokemonType;
       category: MoveCategory;
       power: number;
@@ -74,16 +98,35 @@ export function MovesTab({ variant, movesDb }: MovesTabProps) {
       stab: boolean;
     }[] = [];
 
-    const pushMove = (id: string, learnLabel: string, learnOrder: number, keySuffix: string) => {
+    const pushMove = (
+      id: string,
+      learnLabel: string,
+      learnOrder: number,
+      keySuffix: string,
+      learnLevel: number | null
+    ) => {
       const mv = movesDb[id];
       if (!mv) return;
+      const ptName = mv[0];
+      const enName = mv[8] || mv[0];
+      const primaryName = lang === 'en' ? enName : ptName;
+      const secondaryName =
+        enName.toLowerCase() !== ptName.toLowerCase()
+          ? lang === 'en'
+            ? ptName
+            : enName
+          : undefined;
+      const capLocked = Boolean(levelCapEnabled && learnLevel !== null && learnLevel > levelCap);
+
       list.push({
         rowKey: `${keySuffix}-${id}`,
         learnLabel,
         learnOrder,
+        learnLevel,
+        capLocked,
         id,
-        name: mv[0],
-        enName: mv[8],
+        primaryName,
+        secondaryName,
         type: mv[1],
         category: mv[2],
         power: mv[3],
@@ -97,36 +140,37 @@ export function MovesTab({ variant, movesDb }: MovesTabProps) {
 
     if (sourceTab === 'levelUp' || sourceTab === 'all') {
       variant.moves.levelUp.forEach(([lvl, id], idx) => {
-        pushMove(id, lvl <= 1 ? 'Inicial' : `Nv. ${lvl}`, lvl, `lvl-${idx}`);
+        pushMove(id, lvl <= 1 ? 'Inicial' : `Nv. ${lvl}`, lvl, `lvl-${idx}`, lvl);
       });
     }
     if (sourceTab === 'evolution' || sourceTab === 'all') {
       variant.moves.evolution.forEach((id, idx) => {
-        pushMove(id, 'Evolução', 200 + idx, `evo-${idx}`);
+        pushMove(id, 'Evolução', 200 + idx, `evo-${idx}`, null);
       });
     }
     if (sourceTab === 'tm' || sourceTab === 'all') {
       variant.moves.tm.forEach((id, idx) => {
-        pushMove(id, 'TM', 300 + idx, `tm-${idx}`);
+        pushMove(id, 'TM', 300 + idx, `tm-${idx}`, null);
       });
     }
     if (sourceTab === 'egg' || sourceTab === 'all') {
       variant.moves.egg.forEach((id, idx) => {
-        pushMove(id, 'Egg Move', 400 + idx, `egg-${idx}`);
+        pushMove(id, 'Egg Move', 400 + idx, `egg-${idx}`, null);
       });
     }
     if (sourceTab === 'tutor' || sourceTab === 'all') {
       variant.moves.tutor.forEach((id, idx) => {
-        pushMove(id, 'Tutor', 500 + idx, `tut-${idx}`);
+        pushMove(id, 'Tutor', 500 + idx, `tut-${idx}`, null);
       });
     }
 
     const filtered = list.filter((m) => {
       if (stabOnly && !m.stab) return false;
+      if (levelCapEnabled && withinCapOnly && m.capLocked) return false;
       if (typeFilter !== 'all' && m.type !== typeFilter) return false;
       if (catFilter !== 'all' && m.category !== catFilter) return false;
       if (q) {
-        const hay = `${m.name} ${m.enName || ''} ${m.shortDesc} ${TYPE_META[m.type].pt}`
+        const hay = `${m.primaryName} ${m.secondaryName || ''} ${m.shortDesc} ${TYPE_META[m.type].pt} ${TYPE_META[m.type].en}`
           .toLowerCase()
           .normalize('NFD')
           .replace(/[\u0300-\u036f]/g, '');
@@ -137,15 +181,29 @@ export function MovesTab({ variant, movesDb }: MovesTabProps) {
 
     const dir = sortAsc ? 1 : -1;
     filtered.sort((a, b) => {
-      if (sortBy === 'name') return a.name.localeCompare(b.name) * dir;
-      if (sortBy === 'power') return (a.power - b.power) * dir || a.name.localeCompare(b.name);
+      if (sortBy === 'name') return a.primaryName.localeCompare(b.primaryName) * dir;
+      if (sortBy === 'power') return (a.power - b.power) * dir || a.primaryName.localeCompare(b.primaryName);
       if (sortBy === 'accuracy') return ((a.accuracy || 101) - (b.accuracy || 101)) * dir;
       if (sortBy === 'pp') return (a.pp - b.pp) * dir;
-      return (a.learnOrder - b.learnOrder) * dir || a.name.localeCompare(b.name);
+      return (a.learnOrder - b.learnOrder) * dir || a.primaryName.localeCompare(b.primaryName);
     });
 
     return filtered;
-  }, [variant, movesDb, sourceTab, search, typeFilter, catFilter, stabOnly, sortBy, sortAsc]);
+  }, [
+    variant,
+    movesDb,
+    lang,
+    levelCapEnabled,
+    levelCap,
+    sourceTab,
+    search,
+    typeFilter,
+    catFilter,
+    stabOnly,
+    withinCapOnly,
+    sortBy,
+    sortAsc
+  ]);
 
   const handleSort = (key: MoveSortKey) => {
     if (sortBy === key) {
@@ -160,6 +218,25 @@ export function MovesTab({ variant, movesDb }: MovesTabProps) {
 
   return (
     <div className="panel">
+      {levelCapEnabled && (sourceTab === 'levelUp' || sourceTab === 'all') && (
+        <div className="journey-active-strip" style={{ marginBottom: 12 }}>
+          <div className="journey-active-left">
+            <span className="journey-pill-cap">Level Cap Ativo: Nv. {levelCap}</span>
+            <span>
+              <strong style={{ color: '#4ade80' }}>{levelCapStats.unlocked}</strong> golpes por nível já liberados ·{' '}
+              <strong style={{ color: '#fca5a5' }}>{levelCapStats.locked}</strong> bloqueados acima do cap
+            </span>
+          </div>
+          <button
+            type="button"
+            className={`chip-btn${withinCapOnly ? ' active' : ''}`}
+            onClick={() => setWithinCapOnly((v) => !v)}
+          >
+            {withinCapOnly ? `Mostrando só até Nv. ${levelCap}` : `Filtrar até Nv. ${levelCap}`}
+          </button>
+        </div>
+      )}
+
       <div className="moves-controls">
         <div className="subtabs-row" role="tablist" aria-label="Origem dos golpes">
           {tabs.map((t) => (
@@ -199,7 +276,7 @@ export function MovesTab({ variant, movesDb }: MovesTabProps) {
             <option value="all">Todos os Tipos</option>
             {ALL_TYPES.map((t) => (
               <option key={t} value={t}>
-                {TYPE_META[t].pt}
+                {getTypeLabel(t, lang)}
               </option>
             ))}
           </select>
@@ -211,9 +288,9 @@ export function MovesTab({ variant, movesDb }: MovesTabProps) {
             onChange={(e) => setCatFilter(e.target.value as MoveCategory | 'all')}
           >
             <option value="all">Todas Categorias</option>
-            <option value="P">Físico</option>
-            <option value="S">Especial</option>
-            <option value="T">Status</option>
+            <option value="P">{getCatLabel('P', lang)}</option>
+            <option value="S">{getCatLabel('S', lang)}</option>
+            <option value="T">{getCatLabel('T', lang)}</option>
           </select>
 
           <button
@@ -251,7 +328,7 @@ export function MovesTab({ variant, movesDb }: MovesTabProps) {
                   Golpe <ArrowUpDown size={11} style={{ verticalAlign: '-1px' }} />
                 </th>
                 <th>Tipo</th>
-                <th>Cat.</th>
+                <th>Cat. (Gen 9)</th>
                 <th className="sortable" onClick={() => handleSort('power')}>
                   Poder <ArrowUpDown size={11} style={{ verticalAlign: '-1px' }} />
                 </th>
@@ -266,15 +343,30 @@ export function MovesTab({ variant, movesDb }: MovesTabProps) {
             </thead>
             <tbody>
               {rows.map((m) => (
-                <tr key={m.rowKey}>
+                <tr key={m.rowKey} className={m.capLocked ? 'move-row-locked' : undefined}>
                   {showLearnCol && (
-                    <td className="mono" style={{ fontWeight: 800, color: 'var(--accent)', whiteSpace: 'nowrap' }}>
-                      {m.learnLabel}
+                    <td className="mono" style={{ fontWeight: 800, whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <span style={{ color: m.capLocked ? '#fca5a5' : 'var(--accent)' }}>
+                          {m.learnLabel}
+                        </span>
+                        {levelCapEnabled && m.learnLevel !== null && (
+                          m.capLocked ? (
+                            <span className="cap-badge-locked" title={`Bloqueado pelo Level Cap Nv. ${levelCap}`}>
+                              <Lock size={9} /> Cap
+                            </span>
+                          ) : (
+                            <span className="cap-badge-ok" title={`Liberado no Level Cap Nv. ${levelCap}`}>
+                              ✓
+                            </span>
+                          )
+                        )}
+                      </div>
                     </td>
                   )}
                   <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
-                      <span>{m.name}</span>
+                      <span>{m.primaryName}</span>
                       {m.stab && <span className="stab-tag">STAB</span>}
                       {m.priority !== 0 && (
                         <span
@@ -289,17 +381,19 @@ export function MovesTab({ variant, movesDb }: MovesTabProps) {
                         </span>
                       )}
                     </div>
-                    {m.enName && m.enName.toLowerCase() !== m.name.toLowerCase() && (
+                    {m.secondaryName && (
                       <div style={{ fontSize: '0.69rem', fontWeight: 500, color: 'var(--text-dim)' }}>
-                        {m.enName}
+                        {m.secondaryName}
                       </div>
                     )}
                   </td>
                   <td>
-                    <TypeBadge type={m.type} size="sm" />
+                    <TypeBadge type={m.type} size="sm" lang={lang} />
                   </td>
                   <td>
-                    <span className={`cat-badge cat-${m.category}`}>{CAT_LABEL[m.category]}</span>
+                    <span className={`cat-badge cat-${m.category}`}>
+                      {getCatLabel(m.category, lang)}
+                    </span>
                   </td>
                   <td className="mono" style={{ fontWeight: 800, whiteSpace: 'nowrap' }}>
                     {m.power > 0 ? (

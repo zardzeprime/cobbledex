@@ -9,6 +9,7 @@ import {
   Gift,
   GitBranch,
   MapPin,
+  Plus,
   Ruler,
   Share2,
   Shield,
@@ -19,9 +20,11 @@ import {
   Zap
 } from 'lucide-react';
 import type { SpriteMode } from '../data/dataStore';
-import { ALL_TYPES, TYPE_META, computeDefenseMatchups } from '../data/typesChart';
+import { extractMinEvolutionLevel, type JourneySettings } from '../data/journeyStore';
+import { ALL_TYPES, TYPE_META, computeDefenseMatchups, getTypeLabel } from '../data/typesChart';
 import type {
   AbilitiesDatabase,
+  ActiveVariant,
   MovesDatabase,
   PokemonDetail,
   PokemonType
@@ -30,6 +33,7 @@ import { getBiomePedestal } from '../utils/biomeTheme';
 import { buildCompetitiveSetup } from '../utils/competitiveEngine';
 import { buildVariantsList, formatDexNum } from '../utils/variantHelpers';
 import { CatchRateCalculator } from './CatchRateCalculator';
+import { ClassificationBadges } from './ClassificationPopover';
 import { CompetitiveTab } from './CompetitiveTab';
 import { EvolutionTree } from './EvolutionTree';
 import { MinecraftDropsGrid } from './MinecraftDropsGrid';
@@ -48,6 +52,7 @@ interface PokemonDetailViewProps {
   abilitiesDb: AbilitiesDatabase;
   isFav: boolean;
   spriteMode: SpriteMode;
+  journey: JourneySettings;
   initialVariantKey?: string | null;
   onSpriteModeChange: (mode: SpriteMode) => void;
   onBack: () => void;
@@ -56,6 +61,8 @@ interface PokemonDetailViewProps {
   onFilterType: (type: PokemonType) => void;
   onFilterBiome: (biome: string) => void;
   onSearchDrop: (itemName: string) => void;
+  onAddToTeam: (pokemon: PokemonDetail, variant: ActiveVariant) => void;
+  onOpenJourney: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -104,6 +111,7 @@ export function PokemonDetailView({
   abilitiesDb,
   isFav,
   spriteMode,
+  journey,
   initialVariantKey,
   onSpriteModeChange,
   onBack,
@@ -112,6 +120,8 @@ export function PokemonDetailView({
   onFilterType,
   onFilterBiome,
   onSearchDrop,
+  onAddToTeam,
+  onOpenJourney,
   onNotify
 }: PokemonDetailViewProps) {
   const variants = useMemo(() => buildVariantsList(pokemon), [pokemon]);
@@ -229,8 +239,34 @@ export function PokemonDetailView({
   const resistCount = matchups.resist.length + matchups.quadResist.length;
   const maxRefMeters = Math.max(variant.maxM, 2.2);
 
+  // Check if current species or its next evolutions exceed active Campaign Level Cap
+  const capWarnings = useMemo(() => {
+    if (!journey.levelCapEnabled) return { lockedEvos: [] as string[], lockedKeyMoves: 0 };
+    const lockedEvos: string[] = [];
+    const walk = (nodes: PokemonDetail['evolutions']) => {
+      for (const n of nodes) {
+        const req = extractMinEvolutionLevel(n.condition);
+        if (req !== null && req > journey.levelCap) {
+          lockedEvos.push(`${n.name} (Nv. ${req})`);
+        }
+        walk(n.children);
+      }
+    };
+    walk(pokemon.evolutions);
+
+    let lockedKeyMoves = 0;
+    for (const mv of quickBuild.moves) {
+      const m = mv.source.match(/Nv\.\s*(\d+)/i);
+      if (m && Number(m[1]) > journey.levelCap) lockedKeyMoves++;
+    }
+    return { lockedEvos, lockedKeyMoves };
+  }, [journey.levelCapEnabled, journey.levelCap, pokemon.evolutions, quickBuild.moves]);
+
   return (
-    <div className="detail-page">
+    <div
+      className="detail-page detail-view"
+      style={{ ['--poke-accent' as string]: primaryColor }}
+    >
       {/* Top Breadcrumb & Quick Navigation Bar */}
       <div className="detail-nav">
         <button type="button" className="icon-pill" onClick={onBack}>
@@ -262,6 +298,15 @@ export function PokemonDetailView({
               <ChevronRight size={15} />
             </button>
           )}
+          <button
+            type="button"
+            className="icon-pill active"
+            onClick={() => onAddToTeam(pokemon, variant)}
+            title="Adicionar esta variante ao Team Builder"
+          >
+            <Plus size={14} />
+            <span className="hide-sm">No Time</span>
+          </button>
           <button
             type="button"
             className={`icon-pill ${isFav ? 'active' : ''}`}
@@ -335,10 +380,10 @@ export function PokemonDetailView({
                 </button>
                 <button
                   type="button"
-                  className={`seg-btn${spriteMode === 'pixel' ? ' active accent' : ''}`}
-                  onClick={() => onSpriteModeChange('pixel')}
+                  className={`seg-btn${spriteMode === 'animated' ? ' active accent' : ''}`}
+                  onClick={() => onSpriteModeChange('animated')}
                 >
-                  Pixel
+                  Animado
                 </button>
               </div>
             </div>
@@ -359,10 +404,19 @@ export function PokemonDetailView({
                       Cobbleverse · {pokemon.modelSource || 'Addon'}
                     </span>
                   )}
-                  {pokemon.isLegendary && <span className="mini-tag legend">Lendário</span>}
-                  {pokemon.isMythical && <span className="mini-tag legend">Mítico</span>}
-                  {pokemon.isParadox && <span className="mini-tag regional">Paradoxo</span>}
-                  {pokemon.isUltraBeast && <span className="mini-tag mega">Ultra Beast</span>}
+                  <ClassificationBadges
+                    flags={{
+                      isLegendary: pokemon.isLegendary,
+                      isSubLegendary: pokemon.isSubLegendary,
+                      isMythical: pokemon.isMythical,
+                      isParadox: pokemon.isParadox,
+                      isUltraBeast: pokemon.isUltraBeast,
+                      isStarter: pokemon.isStarter,
+                      isFossil: pokemon.isFossil,
+                      isPseudoLegendary: pokemon.isPseudoLegendary
+                    }}
+                    lang={journey.lang}
+                  />
                 </div>
                 <h1 className="hero-name">
                   {pokemon.name}
@@ -378,12 +432,33 @@ export function PokemonDetailView({
                     key={t}
                     type={t}
                     size="lg"
+                    lang={journey.lang}
                     onClick={() => onFilterType(t)}
-                    title={`Filtrar Pokédex pelo tipo ${TYPE_META[t].pt}`}
+                    title={`Filtrar Pokédex pelo tipo ${getTypeLabel(t, journey.lang)}`}
                   />
                 ))}
               </div>
             </div>
+
+            {journey.levelCapEnabled && (capWarnings.lockedEvos.length > 0 || capWarnings.lockedKeyMoves > 0) && (
+              <div className="tb-alert warn" style={{ marginTop: 2 }}>
+                <span>🔒</span>
+                <div style={{ flex: 1 }}>
+                  <strong>Aviso do Level Cap (Nv. {journey.levelCap}):</strong>{' '}
+                  {capWarnings.lockedEvos.length > 0 && (
+                    <span>Evolução bloqueada pelo cap: {capWarnings.lockedEvos.join(', ')}. </span>
+                  )}
+                  {capWarnings.lockedKeyMoves > 0 && (
+                    <span>
+                      {capWarnings.lockedKeyMoves} golpe(s)-chave da build por nível ainda acima do Nv. {journey.levelCap}.
+                    </span>
+                  )}
+                </div>
+                <button type="button" className="btn btn-sm" onClick={onOpenJourney}>
+                  Ajustar Cap
+                </button>
+              </div>
+            )}
 
             {pokemon.pokedexDesc && (
               <div className="pokedex-lore-box">{pokemon.pokedexDesc}</div>
@@ -763,10 +838,10 @@ export function PokemonDetailView({
                   >
                     <div className="ability-top">
                       <span className="ability-name">
-                        {info?.[0] || ab.id}
+                        {journey.lang === 'en' ? info?.[3] || info?.[0] || ab.id : info?.[0] || ab.id}
                         {info?.[3] && info[3].toLowerCase() !== info[0].toLowerCase() && (
                           <span style={{ fontSize: '0.74rem', fontWeight: 500, color: 'var(--text-dim)', marginLeft: 6 }}>
-                            ({info[3]})
+                            ({journey.lang === 'en' ? info[0] : info[3]})
                           </span>
                         )}
                       </span>
@@ -825,7 +900,7 @@ export function PokemonDetailView({
                     <span>Super Fraco</span>
                   </div>
                   <div className="types-row">
-                    {matchups.quadWeak.map((t) => <TypeBadge key={t} type={t} size="sm" />)}
+                    {matchups.quadWeak.map((t) => <TypeBadge key={t} type={t} size="sm" lang={journey.lang} />)}
                   </div>
                 </div>
               )}
@@ -837,7 +912,7 @@ export function PokemonDetailView({
                     <span>Fraco</span>
                   </div>
                   <div className="types-row">
-                    {matchups.weak.map((t) => <TypeBadge key={t} type={t} size="sm" />)}
+                    {matchups.weak.map((t) => <TypeBadge key={t} type={t} size="sm" lang={journey.lang} />)}
                   </div>
                 </div>
               )}
@@ -849,7 +924,7 @@ export function PokemonDetailView({
                     <span>Resistente</span>
                   </div>
                   <div className="types-row">
-                    {matchups.resist.map((t) => <TypeBadge key={t} type={t} size="sm" />)}
+                    {matchups.resist.map((t) => <TypeBadge key={t} type={t} size="sm" lang={journey.lang} />)}
                   </div>
                 </div>
               )}
@@ -861,7 +936,7 @@ export function PokemonDetailView({
                     <span>Super Resist.</span>
                   </div>
                   <div className="types-row">
-                    {matchups.quadResist.map((t) => <TypeBadge key={t} type={t} size="sm" />)}
+                    {matchups.quadResist.map((t) => <TypeBadge key={t} type={t} size="sm" lang={journey.lang} />)}
                   </div>
                 </div>
               )}
@@ -873,7 +948,7 @@ export function PokemonDetailView({
                     <span>Imune</span>
                   </div>
                   <div className="types-row">
-                    {matchups.immune.map((t) => <TypeBadge key={t} type={t} size="sm" />)}
+                    {matchups.immune.map((t) => <TypeBadge key={t} type={t} size="sm" lang={journey.lang} />)}
                   </div>
                 </div>
               )}
@@ -892,7 +967,7 @@ export function PokemonDetailView({
                 {showNeutralTypes && (
                   <div className="types-row" style={{ marginTop: 8 }}>
                     {matchups.neutral.map((t) => (
-                      <TypeBadge key={t} type={t} size="sm" />
+                      <TypeBadge key={t} type={t} size="sm" lang={journey.lang} />
                     ))}
                   </div>
                 )}
@@ -1001,6 +1076,8 @@ export function PokemonDetailView({
               currentId={pokemon.id}
               shiny={isShiny}
               spriteMode={spriteMode}
+              levelCapEnabled={journey.levelCapEnabled}
+              levelCap={journey.levelCap}
               onSelectPokemon={onSelectPokemon}
             />
           </div>
@@ -1061,7 +1138,15 @@ export function PokemonDetailView({
       )}
 
       {/* TAB 2: ATAQUES */}
-      {activeTab === 'moves' && <MovesTab variant={variant} movesDb={movesDb} />}
+      {activeTab === 'moves' && (
+        <MovesTab
+          variant={variant}
+          movesDb={movesDb}
+          lang={journey.lang}
+          levelCapEnabled={journey.levelCapEnabled}
+          levelCap={journey.levelCap}
+        />
+      )}
 
       {/* TAB 3: SPAWN (COBBLEPEDIA) */}
       {activeTab === 'spawns' && (
@@ -1081,13 +1166,17 @@ export function PokemonDetailView({
           variant={variant}
           movesDb={movesDb}
           abilitiesDb={abilitiesDb}
+          lang={journey.lang}
+          levelCapEnabled={journey.levelCapEnabled}
+          levelCap={journey.levelCap}
           previewTera={previewTera}
           onSimulateTera={(t) => {
             setPreviewTera(t);
             if (t) {
-              onNotify(`Simulando Tera ${TYPE_META[t].pt} na tabela de defesas!`);
+              onNotify(`Simulando Tera ${getTypeLabel(t, journey.lang)} na tabela de defesas!`);
             }
           }}
+          onAddToTeam={onAddToTeam}
           onNotify={onNotify}
         />
       )}
