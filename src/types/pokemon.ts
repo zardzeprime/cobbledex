@@ -36,6 +36,12 @@ export interface DexIndexItem {
   biomeSearch: string;
   formSearch?: string;
   formList?: [string, string][];
+  dropSearch?: string;
+  dropCount?: number;
+  rideable?: boolean;
+  rideModes?: string[];
+  shoulderMountable?: boolean;
+  lightLevel?: number;
   hasMega: boolean;
   hasRegional: boolean;
   hasSpecial: boolean;
@@ -61,6 +67,43 @@ export interface PokemonMoves {
   tutor: string[];
 }
 
+export interface PokemonDrop {
+  itemId?: string;
+  item: string;
+  ptName?: string;
+  mod?: 'minecraft' | 'cobblemon' | 'mod';
+  qty: string;
+  chance: string;
+}
+
+export interface PokemonRidingMode {
+  mode: string;
+  style: string;
+  stats: Record<string, string>;
+}
+
+export interface PokemonRiding {
+  seats: number;
+  modes: PokemonRidingMode[];
+}
+
+export interface PokemonBehaviour {
+  fireImmune: boolean;
+  canFly: boolean;
+  canBreatheUnderwater: boolean;
+  canWalkOnWater: boolean;
+  canSwimInLava: boolean;
+  canWalkOnLava: boolean;
+  avoidsWater: boolean;
+  canSleep: boolean;
+  willSleepOnBed: boolean;
+  sleepLight?: string;
+  herdMax: number;
+  willDefendOwner: boolean;
+  willDefendSelf: boolean;
+  willFlee: boolean;
+}
+
 export interface PokemonForm {
   id: string;
   name: string;
@@ -75,6 +118,7 @@ export interface PokemonForm {
   cobblemonSlug: string;
   showdownSlug: string;
   moves?: PokemonMoves;
+  drops?: PokemonDrop[];
 }
 
 export interface EvolutionNode {
@@ -115,12 +159,6 @@ export interface CobbleverseGuide {
   commands: string[];
 }
 
-export interface PokemonDrop {
-  item: string;
-  qty: string;
-  chance: string;
-}
-
 export interface PokemonSize {
   heightM: number;
   weightKg: number;
@@ -138,6 +176,7 @@ export interface PokemonDetail {
   slug: string;
   name: string;
   gen: number;
+  pokedexDesc?: string;
   types: PokemonType[];
   stats: [number, number, number, number, number, number];
   bst: number;
@@ -145,6 +184,7 @@ export interface PokemonDetail {
   size: PokemonSize;
   catchRate: number;
   baseFriendship: number;
+  baseExp?: number;
   maleRatio: number;
   eggGroups: string[];
   eggCycles: number;
@@ -156,12 +196,17 @@ export interface PokemonDetail {
   isMythical: boolean;
   isParadox: boolean;
   isUltraBeast: boolean;
+  shoulderMountable?: boolean;
+  lightLevel?: number;
+  riding?: PokemonRiding | null;
+  behaviour?: PokemonBehaviour;
   forms: PokemonForm[];
   evolutions: EvolutionNode[];
   moves: PokemonMoves;
   spawns: SpawnEntry[];
   cobbleverseSpawn: CobbleverseSpawn | null;
   cobbleverseGuides: CobbleverseGuide[];
+  dropsAmount?: number;
   drops: PokemonDrop[];
 }
 
@@ -207,4 +252,5 @@ export interface ActiveVariant {
   cobblemonSlug: string;
   showdownSlug: string;
   moves: PokemonMoves;
+  drops?: PokemonDrop[];
 }

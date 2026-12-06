@@ -19,7 +19,8 @@ export function buildVariantsList(pokemon: PokemonDetail): ActiveVariant[] {
     maxBlocks: pokemon.size.maxBlocks,
     cobblemonSlug: pokemon.slug,
     showdownSlug: pokemon.slug,
-    moves: pokemon.moves
+    moves: pokemon.moves,
+    drops: pokemon.drops
   };
 
   const formVariants: ActiveVariant[] = pokemon.forms.map((f) => {
@@ -42,7 +43,8 @@ export function buildVariantsList(pokemon: PokemonDetail): ActiveVariant[] {
       maxBlocks: Number((f.hitboxH * 1.2).toFixed(2)),
       cobblemonSlug: f.cobblemonSlug,
       showdownSlug: f.showdownSlug,
-      moves: f.moves || pokemon.moves
+      moves: f.moves || pokemon.moves,
+      drops: f.drops?.length ? f.drops : pokemon.drops
     };
   });
 

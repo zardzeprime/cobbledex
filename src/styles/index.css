@@ -1,71 +1,89 @@
 /* ==========================================================================
-   CobbleDex HUD v2 — Precision Tactical Cobblepedia Architecture
-   Ultra-lightweight pure CSS, 8px rhythm, high contrast dark & light themes,
-   optimized for minimal RAM/GPU footprint alongside Minecraft + Cobbleverse.
+   CobbleDex v2.0 — Authentic Pokémon Pokédex × Minecraft Cobblepedia Theme
+   Ultra-lightweight pure CSS: Pokédex chassis LEDs, Minecraft Deepslate bevels,
+   biome terrain pedestals, Minecraft inventory drop slots & Poké Ball gauges.
    ========================================================================== */
 
 :root,
 [data-theme='dark'] {
-  --bg: #060a13;
-  --bg-elevated: #0c1322;
-  --bg-card: #10192c;
-  --bg-card-hover: #152139;
-  --bg-soft: #182540;
-  --bg-inset: #080e1b;
-  --border: rgba(148, 163, 184, 0.13);
-  --border-strong: rgba(148, 163, 184, 0.25);
-  --border-highlight: rgba(255, 255, 255, 0.06);
-  --text: #f1f5f9;
-  --text-muted: #94a3b8;
-  --text-dim: #64748b;
-  --accent: #10b981;
-  --accent-bright: #34d399;
+  --bg: #0b0f17;
+  --bg-elevated: #121824;
+  --bg-card: #161e2e;
+  --bg-card-hover: #1c263b;
+  --bg-soft: #212d45;
+  --bg-inset: #0b101b;
+  --border: #26334d;
+  --border-strong: #37486b;
+  --border-dark: #070a10;
+  --border-light: rgba(255, 255, 255, 0.08);
+  --text: #f3f6fc;
+  --text-muted: #9aa9c4;
+  --text-dim: #6c7c99;
+  --dex-red: #e53946;
+  --dex-red-dark: #b71c2b;
+  --dex-cyan: #22d3ee;
+  --mc-emerald: #22c55e;
+  --mc-emerald-dark: #15803d;
+  --mc-gold: #facc15;
+  --accent: #22c55e;
+  --accent-bright: #4ade80;
   --accent-2: #38bdf8;
-  --accent-soft: rgba(16, 185, 129, 0.14);
-  --accent-border: rgba(16, 185, 129, 0.42);
+  --accent-soft: rgba(34, 197, 94, 0.14);
+  --accent-border: rgba(34, 197, 94, 0.48);
   --danger: #f87171;
   --warning: #fbbf24;
   --purple: #c084fc;
   --pink: #f472b6;
-  --shadow-sm: 0 2px 8px rgba(2, 6, 23, 0.35);
-  --shadow: 0 12px 32px rgba(2, 6, 23, 0.55);
-  --bevel: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  --grid-line: rgba(148, 163, 184, 0.035);
-  --topbar-bg: rgba(9, 14, 26, 0.86);
-  --radius: 14px;
-  --radius-sm: 10px;
-  --radius-xs: 7px;
+  --shadow-sm: 0 3px 0 rgba(4, 7, 13, 0.55);
+  --shadow: 0 10px 26px rgba(3, 6, 14, 0.62);
+  --mc-bevel: inset 0 2px 0 rgba(255, 255, 255, 0.07), inset 0 -2px 0 rgba(0, 0, 0, 0.38);
+  --mc-slot-bevel: inset 2px 2px 0 rgba(3, 6, 12, 0.85), inset -2px -2px 0 rgba(255, 255, 255, 0.09);
+  --grid-line: rgba(148, 163, 184, 0.045);
+  --topbar-bg: rgba(15, 20, 32, 0.94);
+  --radius: 10px;
+  --radius-sm: 8px;
+  --radius-xs: 5px;
   --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-display: 'Chakra Petch', 'Segoe UI', system-ui, sans-serif;
+  --font-pixel: 'Silkscreen', 'JetBrains Mono', ui-monospace, monospace;
   --font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
 [data-theme='light'] {
-  --bg: #eef2f8;
-  --bg-elevated: #ffffff;
+  --bg: #e7edf5;
+  --bg-elevated: #f8fafd;
   --bg-card: #ffffff;
-  --bg-card-hover: #f8fafc;
-  --bg-soft: #e2e8f0;
-  --bg-inset: #f1f5f9;
-  --border: rgba(15, 23, 42, 0.1);
-  --border-strong: rgba(15, 23, 42, 0.2);
-  --border-highlight: rgba(255, 255, 255, 0.9);
+  --bg-card-hover: #f2f6fc;
+  --bg-soft: #dde6f2;
+  --bg-inset: #e9eff7;
+  --border: #c5d1e2;
+  --border-strong: #9fb1ca;
+  --border-dark: #aebccf;
+  --border-light: rgba(255, 255, 255, 0.95);
   --text: #0f172a;
   --text-muted: #475569;
   --text-dim: #64748b;
-  --accent: #059669;
-  --accent-bright: #047857;
+  --dex-red: #dc2626;
+  --dex-red-dark: #991b1b;
+  --dex-cyan: #0891b2;
+  --mc-emerald: #16a34a;
+  --mc-emerald-dark: #15803d;
+  --mc-gold: #ca8a04;
+  --accent: #16a34a;
+  --accent-bright: #15803d;
   --accent-2: #0284c7;
-  --accent-soft: rgba(5, 150, 105, 0.11);
-  --accent-border: rgba(5, 150, 105, 0.38);
+  --accent-soft: rgba(22, 163, 74, 0.12);
+  --accent-border: rgba(22, 163, 74, 0.45);
   --danger: #dc2626;
   --warning: #d97706;
   --purple: #9333ea;
   --pink: #db2777;
-  --shadow-sm: 0 1px 4px rgba(15, 23, 42, 0.06);
-  --shadow: 0 10px 28px rgba(15, 23, 42, 0.09);
-  --bevel: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --grid-line: rgba(15, 23, 42, 0.032);
-  --topbar-bg: rgba(255, 255, 255, 0.88);
+  --shadow-sm: 0 3px 0 rgba(15, 23, 42, 0.08);
+  --shadow: 0 10px 26px rgba(15, 23, 42, 0.11);
+  --mc-bevel: inset 0 2px 0 rgba(255, 255, 255, 0.9), inset 0 -2px 0 rgba(15, 23, 42, 0.07);
+  --mc-slot-bevel: inset 2px 2px 0 rgba(15, 23, 42, 0.16), inset -2px -2px 0 rgba(255, 255, 255, 0.95);
+  --grid-line: rgba(15, 23, 42, 0.04);
+  --topbar-bg: rgba(248, 250, 253, 0.95);
 }
 
 *,
@@ -87,12 +105,13 @@ body {
   margin: 0;
   min-height: 100dvh;
   background-color: var(--bg);
+  /* Subtle Minecraft deepslate block grid + Pokédex crimson & emerald ambient glow */
   background-image:
-    radial-gradient(920px 380px at 14% -8%, rgba(16, 185, 129, 0.09), transparent 62%),
-    radial-gradient(760px 340px at 88% -6%, rgba(56, 189, 248, 0.08), transparent 62%),
+    radial-gradient(880px 340px at 10% -6%, rgba(229, 57, 70, 0.11), transparent 62%),
+    radial-gradient(820px 360px at 90% -6%, rgba(34, 197, 94, 0.1), transparent 62%),
     linear-gradient(var(--grid-line) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  background-size: auto, auto, 32px 32px, 32px 32px;
+  background-size: auto, auto, 24px 24px, 24px 24px;
   color: var(--text);
   line-height: 1.45;
   padding-bottom: env(safe-area-inset-bottom);
@@ -128,27 +147,37 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+.pixel-font {
+  font-family: var(--font-pixel);
+  letter-spacing: 0.02em;
+}
+
+.display-font {
+  font-family: var(--font-display);
+}
+
 .pixelated {
   image-rendering: pixelated;
 }
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: var(--bg-inset);
 }
 ::-webkit-scrollbar-thumb {
   background: var(--border-strong);
-  border-radius: 999px;
+  border: 2px solid var(--bg-inset);
+  border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--text-dim);
+  background: var(--accent);
 }
 
 /* ==========================================================================
-   App Shell & Command Center Topbar HUD
+   App Shell & Authentic Pokédex × Minecraft Chassis Header
    ========================================================================== */
 
 .app-shell {
@@ -162,10 +191,18 @@ a {
   top: 0;
   z-index: 50;
   background: var(--topbar-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 2px solid var(--border);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
   padding-top: env(safe-area-inset-top);
+}
+
+/* Classic Pokédex Crimson Rail along top edge */
+.pokedex-top-rail {
+  height: 4px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--dex-red) 0%, #ef4444 35%, var(--mc-gold) 50%, var(--mc-emerald) 65%, var(--dex-cyan) 100%);
 }
 
 .topbar-inner {
@@ -183,15 +220,17 @@ a {
   gap: 10px;
   background: transparent;
   border: 0;
-  padding: 2px 4px 2px 0;
-  border-radius: 10px;
+  padding: 2px 6px 2px 0;
+  border-radius: 8px;
   text-align: left;
   flex-shrink: 0;
-  transition: opacity 0.14s ease;
 }
 
-.brand-btn:hover {
-  opacity: 0.92;
+/* Iconic Pokédex Optical Lens + LED trio */
+.pokedex-emblem {
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
 
 .brand-icon-wrap {
@@ -199,70 +238,94 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 3px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, var(--dex-red), var(--dex-red-dark));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 8px rgba(229, 57, 70, 0.35);
 }
 
 .brand-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
   display: block;
   object-fit: contain;
-  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.2);
 }
 
 .status-beacon {
   position: absolute;
-  right: -2px;
-  bottom: -2px;
-  width: 9px;
-  height: 9px;
+  right: -3px;
+  bottom: -3px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--mc-emerald);
   border: 2px solid var(--bg-elevated);
+  box-shadow: 0 0 6px var(--mc-emerald);
 }
 
 .status-beacon.offline {
   background: var(--warning);
+  box-shadow: 0 0 6px var(--warning);
 }
+
+.pokedex-leds {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pokedex-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  border: 1px solid rgba(0, 0, 0, 0.45);
+}
+
+.pokedex-led.red { background: #ff4d5a; box-shadow: 0 0 5px rgba(255, 77, 90, 0.7); }
+.pokedex-led.amber { background: #fbbf24; box-shadow: 0 0 5px rgba(251, 191, 36, 0.65); }
+.pokedex-led.green { background: #34d399; box-shadow: 0 0 5px rgba(52, 211, 153, 0.65); }
 
 .brand-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.1;
+  line-height: 1.05;
 }
 
 .brand-title {
-  font-weight: 800;
-  font-size: 1.04rem;
-  letter-spacing: -0.025em;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.18rem;
+  letter-spacing: 0.01em;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
 .brand-badge {
-  font-size: 0.6rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.56rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  border: 1px solid var(--accent-border);
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--dex-red);
+  color: #ffffff;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.35);
 }
 
 .brand-sub {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
+  font-weight: 700;
   color: var(--text-muted);
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 /* Spotlight Search Bar + Floating Command Popover */
 .search-wrap {
   position: relative;
   flex: 1 1 280px;
-  max-width: 540px;
+  max-width: 560px;
 }
 
 .search-icon {
@@ -278,20 +341,19 @@ a {
   width: 100%;
   height: 38px;
   padding: 0 68px 0 36px;
-  border-radius: 10px;
-  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
   background: var(--bg-inset);
   color: var(--text);
-  font-size: 0.88rem;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  font-size: 0.87rem;
+  box-shadow: var(--mc-slot-bevel);
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
 
 .search-input:focus {
   outline: none;
   background: var(--bg-card);
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: var(--mc-emerald);
 }
 
 .search-input::placeholder {
@@ -303,10 +365,10 @@ a {
   right: 8px;
   top: 50%;
   transform: translateY(-50%);
-  border: 0;
+  border: 1px solid var(--border);
   background: var(--bg-soft);
   color: var(--text-muted);
-  border-radius: 6px;
+  border-radius: 5px;
   width: 24px;
   height: 24px;
   display: inline-flex;
@@ -323,13 +385,12 @@ a {
   right: 10px;
   top: 50%;
   transform: translateY(-50%);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-family: var(--font-pixel);
+  font-size: 0.65rem;
   color: var(--text-dim);
   background: var(--bg-card);
   border: 1px solid var(--border-strong);
-  border-radius: 5px;
+  border-radius: 4px;
   padding: 1px 6px;
   pointer-events: none;
 }
@@ -341,8 +402,8 @@ a {
   right: 0;
   z-index: 70;
   background: var(--bg-elevated);
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
   box-shadow: var(--shadow);
   overflow: hidden;
   display: flex;
@@ -354,10 +415,9 @@ a {
   align-items: center;
   justify-content: space-between;
   padding: 7px 12px;
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-family: var(--font-pixel);
+  font-size: 0.62rem;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--text-dim);
   background: var(--bg-inset);
   border-bottom: 1px solid var(--border);
@@ -404,15 +464,17 @@ a {
   display: flex;
   align-items: center;
   gap: 6px;
+  font-family: var(--font-display);
   font-weight: 700;
-  font-size: 0.86rem;
+  font-size: 0.9rem;
 }
 
 .spotlight-footer-btn {
   border: 0;
   background: var(--bg-inset);
   color: var(--accent);
-  font-size: 0.78rem;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
   font-weight: 700;
   padding: 8px 12px;
   text-align: center;
@@ -433,27 +495,28 @@ a {
 }
 
 .hud-divider {
-  width: 1px;
+  width: 2px;
   height: 20px;
   background: var(--border);
   margin: 0 2px;
 }
 
+/* Minecraft-inspired tactile button */
 .icon-pill {
   height: 34px;
   padding: 0 10px;
-  border-radius: 9px;
-  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  border: 2px solid var(--border);
   background: var(--bg-card);
   color: var(--text-muted);
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  box-shadow: var(--bevel);
-  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+  box-shadow: var(--mc-bevel);
+  transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease, transform 0.08s ease;
   white-space: nowrap;
 }
 
@@ -473,39 +536,40 @@ a {
 }
 
 .icon-pill.primary {
-  background: linear-gradient(180deg, var(--accent-bright), var(--accent));
-  border-color: var(--accent);
-  color: #03150e;
+  background: linear-gradient(180deg, #34d399, var(--mc-emerald));
+  border-color: var(--mc-emerald-dark);
+  color: #03150c;
   font-weight: 800;
-  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.25);
 }
 
 .icon-pill.primary:hover {
   filter: brightness(1.06);
-  color: #03150e;
+  color: #03150c;
 }
 
 .icon-pill.active {
   background: var(--accent-soft);
   border-color: var(--accent-border);
-  color: var(--accent);
+  color: var(--accent-bright);
 }
 
 .icon-pill.offline-pill {
-  border-color: rgba(251, 191, 36, 0.45);
-  background: rgba(251, 191, 36, 0.1);
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(251, 191, 36, 0.12);
   color: var(--warning);
 }
 
-/* Segmented Control (reusable across header, stats, density, appearance) */
+/* Segmented Control */
 .segmented {
   display: inline-flex;
   align-items: center;
   background: var(--bg-inset);
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-xs);
   padding: 2px;
   gap: 2px;
+  box-shadow: var(--mc-slot-bevel);
 }
 
 .seg-btn {
@@ -515,7 +579,7 @@ a {
   font-size: 0.74rem;
   font-weight: 700;
   padding: 4px 9px;
-  border-radius: 7px;
+  border-radius: 4px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -530,21 +594,21 @@ a {
 .seg-btn.active {
   background: var(--bg-card-hover);
   color: var(--text);
-  box-shadow: var(--shadow-sm), var(--bevel);
+  box-shadow: var(--mc-bevel);
 }
 
 .seg-btn.active.accent {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-bright);
 }
 
 .seg-btn.active.shiny {
-  background: linear-gradient(135deg, rgba(251, 191, 36, 0.26), rgba(245, 158, 11, 0.18));
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.28), rgba(245, 158, 11, 0.2));
   color: var(--warning);
 }
 
 /* ==========================================================================
-   Main Container & Pokédex HUD Toolbar
+   Main Container & Cobblepedia HUD Command Deck
    ========================================================================== */
 
 .main-container {
@@ -555,12 +619,68 @@ a {
   padding: 14px 16px 24px;
 }
 
-/* Compact 2-Tier HUD Command Deck */
+/* Welcome Strip — Compact Cobblepedia Banner */
+.cobble-banner-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: var(--radius);
+  border: 2px solid var(--border);
+  background:
+    linear-gradient(100deg, rgba(229, 57, 70, 0.12) 0%, rgba(18, 24, 36, 0.92) 45%, rgba(34, 197, 94, 0.12) 100%);
+  box-shadow: var(--mc-bevel), var(--shadow-sm);
+}
+
+[data-theme='light'] .cobble-banner-strip {
+  background: linear-gradient(100deg, rgba(229, 57, 70, 0.08) 0%, #ffffff 48%, rgba(22, 163, 74, 0.09) 100%);
+}
+
+.cobble-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cobble-banner-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.96rem;
+}
+
+.cobble-banner-stats {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.hud-stat-chip {
+  font-family: var(--font-pixel);
+  font-size: 0.62rem;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hud-stat-chip strong {
+  color: var(--accent-bright);
+}
+
 .hud-deck {
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 2px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-sm), var(--bevel);
+  box-shadow: var(--shadow-sm), var(--mc-bevel);
   margin-bottom: 14px;
   overflow: hidden;
 }
@@ -571,7 +691,7 @@ a {
   justify-content: space-between;
   gap: 10px;
   padding: 9px 12px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 2px solid var(--border);
   flex-wrap: wrap;
 }
 
@@ -591,16 +711,16 @@ a {
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
-  border-radius: 8px;
-  padding: 5px 10px;
-  font-size: 0.78rem;
+  border-radius: var(--radius-xs);
+  padding: 5px 9px;
+  font-size: 0.77rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: all 0.13s ease;
+  transition: all 0.12s ease;
 }
 
 .chip-btn:hover {
@@ -611,21 +731,22 @@ a {
 .chip-btn.active {
   background: var(--accent-soft);
   border-color: var(--accent-border);
-  color: var(--accent);
+  color: var(--accent-bright);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .chip-count {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--font-pixel);
+  font-size: 0.6rem;
   padding: 1px 5px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--bg-inset);
   color: var(--text-dim);
 }
 
 .chip-btn.active .chip-count {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
-  color: var(--accent);
+  color: var(--accent-bright);
 }
 
 .hud-deck-controls {
@@ -637,7 +758,7 @@ a {
 
 .hud-deck-filters {
   padding: 11px 12px;
-  background: color-mix(in srgb, var(--bg-inset) 55%, var(--bg-elevated));
+  background: color-mix(in srgb, var(--bg-inset) 65%, var(--bg-elevated));
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -656,10 +777,10 @@ a {
 }
 
 .select-label {
-  font-size: 0.66rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.58rem;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: var(--text-dim);
   display: inline-flex;
   align-items: center;
@@ -668,14 +789,15 @@ a {
 
 .filter-select {
   height: 34px;
-  border-radius: 8px;
-  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  border: 2px solid var(--border);
   background: var(--bg-card);
   color: var(--text);
   padding: 0 10px;
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
+  box-shadow: var(--mc-bevel);
 }
 
 .filter-select:focus {
@@ -683,7 +805,6 @@ a {
   border-color: var(--accent);
 }
 
-/* Interactive Dual-Type Strip */
 .type-matrix-strip {
   display: flex;
   flex-wrap: wrap;
@@ -697,7 +818,7 @@ a {
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text-muted);
-  border-radius: 7px;
+  border-radius: 5px;
   padding: 3px 9px;
   font-size: 0.72rem;
   font-weight: 700;
@@ -734,10 +855,10 @@ a {
   align-items: center;
   gap: 5px;
   padding: 3px 8px;
-  border-radius: 7px;
+  border-radius: 5px;
   background: var(--accent-soft);
   border: 1px solid var(--accent-border);
-  color: var(--accent);
+  color: var(--accent-bright);
   font-size: 0.74rem;
   font-weight: 700;
 }
@@ -763,11 +884,10 @@ a {
 }
 
 .recent-label {
-  font-size: 0.68rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.6rem;
   color: var(--text-dim);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
   flex-shrink: 0;
 }
 
@@ -776,14 +896,14 @@ a {
   align-items: center;
   gap: 6px;
   padding: 3px 10px 3px 5px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  border: 2px solid var(--border);
   background: var(--bg-elevated);
   font-size: 0.76rem;
   font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: border-color 0.13s ease, background 0.13s ease;
+  box-shadow: var(--mc-bevel);
 }
 
 .recent-pill:hover {
@@ -798,7 +918,7 @@ a {
 }
 
 /* ==========================================================================
-   Type Badges (Fixed .type-badge + High Contrast Dark & Light Modes)
+   Type Badges
    ========================================================================== */
 
 .types-row {
@@ -814,38 +934,40 @@ a {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 3px 9px;
-  border-radius: 7px;
-  font-size: 0.73rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   border: 1px solid transparent;
-  line-height: 1.25;
+  line-height: 1.2;
   white-space: nowrap;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.25);
   transition: transform 0.1s ease, filter 0.12s ease;
 }
 
 .type-badge-dot {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: 2px;
   background: currentColor;
   flex-shrink: 0;
 }
 
 .type-badge.sm,
 .type-pill.sm {
-  font-size: 0.67rem;
-  padding: 2px 7px;
+  font-size: 0.66rem;
+  padding: 2px 6px;
   gap: 4px;
 }
 
 .type-badge.lg,
 .type-pill.lg {
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   padding: 5px 12px;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 button.type-badge:hover {
@@ -854,40 +976,40 @@ button.type-badge:hover {
 }
 
 [data-theme='light'] .type-badge {
-  filter: saturate(1.25) contrast(1.15);
+  filter: saturate(1.25) contrast(1.18);
   box-shadow: none;
 }
 
 /* ==========================================================================
-   Pokédex Grid & Tactical Specimen Cards (Normal & Compact Density)
+   Pokédex Cards with Minecraft Biome Terrain Pedestals & Pokéball Silhouette
    ========================================================================== */
 
 .dex-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(182px, 1fr));
-  gap: 11px;
+  grid-template-columns: repeat(auto-fill, minmax(186px, 1fr));
+  gap: 12px;
 }
 
 .dex-grid.compact {
-  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(242px, 1fr));
   gap: 8px;
 }
 
 .dex-card {
   position: relative;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 2px solid var(--border);
   border-radius: var(--radius);
-  padding: 11px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 7px;
   cursor: pointer;
   overflow: hidden;
-  box-shadow: var(--shadow-sm), var(--bevel);
-  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+  box-shadow: var(--shadow-sm), var(--mc-bevel);
+  transition: transform 0.13s ease, border-color 0.13s ease, background 0.13s ease, box-shadow 0.13s ease;
   content-visibility: auto;
-  contain-intrinsic-size: 186px 242px;
+  contain-intrinsic-size: 190px 252px;
   text-align: left;
 }
 
@@ -896,20 +1018,15 @@ button.type-badge:hover {
   top: 0;
   left: 0;
   right: 0;
-  height: 2px;
-  opacity: 0.72;
-  transition: opacity 0.14s ease;
+  height: 3px;
+  opacity: 0.85;
 }
 
 .dex-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--border-strong);
+  transform: translateY(-3px);
+  border-color: var(--accent);
   background: var(--bg-card-hover);
-  box-shadow: var(--shadow);
-}
-
-.dex-card:hover .dex-card-accent {
-  opacity: 1;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--accent-border);
 }
 
 .dex-card-top {
@@ -920,25 +1037,23 @@ button.type-badge:hover {
 }
 
 .dex-num {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.66rem;
   color: var(--text-dim);
-  letter-spacing: 0.02em;
 }
 
 .dex-card-top-right {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
 }
 
 .fav-icon-btn {
   border: 0;
   background: transparent;
-  padding: 3px;
+  padding: 2px;
   color: var(--text-dim);
-  border-radius: 6px;
+  border-radius: 5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -949,93 +1064,174 @@ button.type-badge:hover {
   color: var(--warning);
 }
 
+/* Specimen Stage with Subtle Pokéball Watermark + Minecraft Biome Pedestal */
 .dex-sprite-box {
   position: relative;
-  height: 106px;
+  height: 112px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: 7px;
   background: var(--bg-inset);
-  border: 1px solid var(--border);
+  border: 2px solid var(--border);
+  box-shadow: var(--mc-slot-bevel);
   overflow: hidden;
+  padding-bottom: 6px;
+}
+
+/* Subtle Pokéball ring watermark behind sprite */
+.dex-sprite-box::before {
+  content: '';
+  position: absolute;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 6px solid rgba(148, 163, 184, 0.06);
+  pointer-events: none;
 }
 
 .dex-sprite-aura {
   position: absolute;
   inset: 0;
-  opacity: 0.14;
+  opacity: 0.16;
   pointer-events: none;
+}
+
+/* Minecraft Biome Block Pedestal Strip at bottom of Sprite Stage */
+.biome-pedestal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 8px;
+  z-index: 1;
+}
+
+.biome-pedestal.grass {
+  background: linear-gradient(180deg, #4ade80 0 3px, #22c55e 3px 4px, #784c2a 4px 8px);
+}
+.biome-pedestal.nether {
+  background: linear-gradient(180deg, #f97316 0 2px, #991b1b 2px 5px, #581c1c 5px 8px);
+}
+.biome-pedestal.end {
+  background: linear-gradient(180deg, #c084fc 0 2px, #e9d999 2px 6px, #b8a363 6px 8px);
+}
+.biome-pedestal.water {
+  background: linear-gradient(180deg, #38bdf8 0 3px, #0284c7 3px 6px, #1e3a8a 6px 8px);
+}
+.biome-pedestal.snow {
+  background: linear-gradient(180deg, #f8fafc 0 3px, #bae6fd 3px 6px, #60a5fa 6px 8px);
+}
+.biome-pedestal.desert {
+  background: linear-gradient(180deg, #fde68a 0 4px, #d97706 4px 8px);
+}
+.biome-pedestal.badlands {
+  background: linear-gradient(180deg, #fb923c 0 3px, #c2410c 3px 5px, #7c2d12 5px 8px);
+}
+.biome-pedestal.sculk {
+  background: linear-gradient(180deg, #2dd4bf 0 2px, #0f172a 2px 5px, #083344 5px 8px);
+}
+.biome-pedestal.stone {
+  background: linear-gradient(180deg, #94a3b8 0 3px, #475569 3px 6px, #334155 6px 8px);
+}
+.biome-pedestal.mycelium {
+  background: linear-gradient(180deg, #a78bfa 0 3px, #7c6f89 3px 5px, #6b4423 5px 8px);
+}
+.biome-pedestal.swamp {
+  background: linear-gradient(180deg, #65a30d 0 3px, #3f6212 3px 5px, #44403c 5px 8px);
 }
 
 .dex-sprite-img {
   position: relative;
-  z-index: 1;
-  width: 92px;
-  height: 92px;
+  z-index: 2;
+  width: 90px;
+  height: 90px;
   object-fit: contain;
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.32));
-  transition: transform 0.18s ease;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.38));
+  transition: transform 0.16s ease;
 }
 
 .dex-card:hover .dex-sprite-img {
-  transform: scale(1.07);
+  transform: scale(1.08) translateY(-2px);
 }
 
 .dex-bst-pill {
   position: absolute;
-  bottom: 5px;
-  left: 6px;
-  z-index: 2;
-  font-family: var(--font-mono);
-  font-size: 0.63rem;
-  font-weight: 800;
+  bottom: 11px;
+  left: 5px;
+  z-index: 3;
+  font-family: var(--font-pixel);
+  font-size: 0.56rem;
   color: var(--text-muted);
-  background: color-mix(in srgb, var(--bg-elevated) 84%, transparent);
+  background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: 4px;
   padding: 1px 5px;
 }
 
+.dex-mc-icons {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  z-index: 3;
+  display: flex;
+  gap: 3px;
+}
+
+.mc-mini-badge {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bg-elevated) 90%, transparent);
+  border: 1px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-2);
+}
+
+.mc-mini-badge.light { color: var(--mc-gold); }
+.mc-mini-badge.shoulder { color: var(--pink); }
+
 .mini-tag {
-  font-size: 0.6rem;
-  font-weight: 800;
-  padding: 1px 5px;
-  border-radius: 5px;
-  letter-spacing: 0.04em;
+  font-family: var(--font-pixel);
+  font-size: 0.54rem;
+  padding: 2px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
-  line-height: 1.35;
+  line-height: 1.25;
 }
 
 .mini-tag.mega {
   background: rgba(244, 114, 182, 0.18);
   color: var(--pink);
-  border: 1px solid rgba(244, 114, 182, 0.42);
+  border: 1px solid rgba(244, 114, 182, 0.45);
 }
 
 .mini-tag.regional {
   background: rgba(56, 189, 248, 0.16);
   color: var(--accent-2);
-  border: 1px solid rgba(56, 189, 248, 0.42);
+  border: 1px solid rgba(56, 189, 248, 0.45);
 }
 
 .mini-tag.legend {
   background: rgba(251, 191, 36, 0.18);
   color: var(--warning);
-  border: 1px solid rgba(251, 191, 36, 0.45);
+  border: 1px solid rgba(251, 191, 36, 0.48);
 }
 
 .mini-tag.cobble {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-bright);
   border: 1px solid var(--accent-border);
 }
 
 .dex-name {
-  font-weight: 800;
-  font-size: 0.94rem;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.15;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1058,28 +1254,39 @@ button.type-badge:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 106px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
-/* Compact Card Mode (Side-by-Side with Minecraft) */
+/* Compact Card Mode */
 .dex-card.compact {
   flex-direction: row;
   align-items: center;
   padding: 8px 10px;
   gap: 10px;
-  contain-intrinsic-size: 240px 72px;
+  contain-intrinsic-size: 242px 74px;
 }
 
 .dex-card.compact .dex-sprite-box {
-  width: 54px;
-  height: 54px;
+  width: 56px;
+  height: 56px;
   flex-shrink: 0;
-  border-radius: 9px;
+  border-radius: 6px;
+  padding-bottom: 4px;
+}
+
+.dex-card.compact .dex-sprite-box::before {
+  width: 38px;
+  height: 38px;
+  border-width: 3px;
+}
+
+.dex-card.compact .biome-pedestal {
+  height: 5px;
 }
 
 .dex-card.compact .dex-sprite-img {
-  width: 48px;
-  height: 48px;
+  width: 46px;
+  height: 46px;
 }
 
 .dex-compact-body {
@@ -1097,15 +1304,15 @@ button.type-badge:hover {
   gap: 6px;
 }
 
-/* Rarity badges (Cobblepedia style) */
+/* Rarity badges */
 .rarity-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 7px;
-  border-radius: 6px;
-  font-size: 0.67rem;
-  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: var(--font-pixel);
+  font-size: 0.56rem;
   white-space: nowrap;
 }
 
@@ -1113,32 +1320,32 @@ button.type-badge:hover {
   content: '';
   width: 5px;
   height: 5px;
-  border-radius: 50%;
+  border-radius: 1px;
   background: currentColor;
 }
 
 .rarity-common {
   background: rgba(34, 197, 94, 0.14);
   color: #4ade80;
-  border: 1px solid rgba(34, 197, 94, 0.32);
+  border: 1px solid rgba(34, 197, 94, 0.36);
 }
 
 .rarity-uncommon {
   background: rgba(56, 189, 248, 0.14);
   color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.34);
+  border: 1px solid rgba(56, 189, 248, 0.38);
 }
 
 .rarity-rare {
   background: rgba(168, 85, 247, 0.16);
   color: #c084fc;
-  border: 1px solid rgba(168, 85, 247, 0.36);
+  border: 1px solid rgba(168, 85, 247, 0.4);
 }
 
 .rarity-ultra {
   background: rgba(251, 191, 36, 0.16);
   color: #fbbf24;
-  border: 1px solid rgba(251, 191, 36, 0.42);
+  border: 1px solid rgba(251, 191, 36, 0.45);
 }
 
 [data-theme='light'] .rarity-common { color: #15803d; }
@@ -1149,11 +1356,226 @@ button.type-badge:hover {
 .load-more-wrap {
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
   padding: 22px 0 8px;
 }
 
 /* ==========================================================================
-   Detail Page — AAA Tactical Cobblepedia HUD
+   Minecraft Inventory Drop Slots & Riding / Behaviour / Catch Widgets
+   ========================================================================== */
+
+.mc-drops-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 10px;
+}
+
+.mc-drop-slot {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-inset);
+  border: 2px solid var(--border);
+  box-shadow: var(--mc-slot-bevel);
+  transition: border-color 0.14s ease, transform 0.1s ease;
+}
+
+.mc-drop-slot:hover {
+  border-color: var(--mc-gold);
+  transform: translateY(-1px);
+}
+
+.mc-item-cube {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 5px;
+  background: var(--bg-card);
+  border: 2px solid var(--border-strong);
+  box-shadow: var(--mc-slot-bevel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mc-stack-qty {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  font-family: var(--font-pixel);
+  font-size: 0.56rem;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 #000000;
+  background: rgba(0, 0, 0, 0.58);
+  padding: 0 3px;
+  border-radius: 3px;
+}
+
+.mc-drop-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mc-drop-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.88rem;
+  line-height: 1.2;
+}
+
+.mc-drop-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mc-chance-pill {
+  font-family: var(--font-pixel);
+  font-size: 0.58rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(250, 204, 21, 0.16);
+  color: var(--mc-gold);
+  border: 1px solid rgba(250, 204, 21, 0.42);
+  align-self: flex-start;
+  flex-shrink: 0;
+}
+
+.mc-chance-pill.guaranteed {
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  border-color: var(--accent-border);
+}
+
+/* Minecraft Behaviour Trait Chips */
+.mc-traits-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.mc-trait-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-card);
+  border: 2px solid var(--border);
+  box-shadow: var(--mc-bevel);
+  font-size: 0.77rem;
+  font-weight: 700;
+}
+
+.mc-trait-chip.fire { border-color: rgba(249, 115, 22, 0.5); color: #fb923c; }
+.mc-trait-chip.water { border-color: rgba(56, 189, 248, 0.5); color: #38bdf8; }
+.mc-trait-chip.air { border-color: rgba(129, 140, 248, 0.5); color: #a5b4fc; }
+.mc-trait-chip.light { border-color: rgba(250, 204, 21, 0.55); color: var(--mc-gold); }
+.mc-trait-chip.shoulder { border-color: rgba(244, 114, 182, 0.5); color: var(--pink); }
+.mc-trait-chip.emerald { border-color: var(--accent-border); color: var(--accent-bright); }
+
+/* Riding Mount Cards */
+.riding-modes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.riding-card {
+  background: var(--bg-inset);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--mc-slot-bevel);
+}
+
+.riding-stat-row {
+  display: grid;
+  grid-template-columns: 78px 1fr 48px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.74rem;
+}
+
+/* Poké Ball Catch Calculator */
+.catch-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pokeballs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 9px;
+}
+
+.pokeball-card {
+  background: var(--bg-inset);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-xs);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: var(--mc-slot-bevel);
+}
+
+.pokeball-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pokeball-pct {
+  font-family: var(--font-pixel);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.pokeball-bar {
+  height: 7px;
+  border-radius: 3px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.pokeball-bar > span {
+  display: block;
+  height: 100%;
+  transition: width 0.2s ease;
+}
+
+/* Pokédex Flavor Lore Box */
+.pokedex-lore-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-inset);
+  border-left: 4px solid var(--dex-red);
+  border-top: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* ==========================================================================
+   Detail Page — Pokédex × Minecraft Command HUD
    ========================================================================== */
 
 .detail-page {
@@ -1177,11 +1599,11 @@ button.type-badge:hover {
 }
 
 .kbd-hint {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-family: var(--font-pixel);
+  font-size: 0.56rem;
   color: var(--text-dim);
   padding: 1px 4px;
-  border-radius: 4px;
+  border-radius: 3px;
   border: 1px solid var(--border);
   background: var(--bg-inset);
 }
@@ -1189,26 +1611,27 @@ button.type-badge:hover {
 /* Hero Specimen Card */
 .hero-card {
   position: relative;
-  border-radius: 18px;
-  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  border: 2px solid var(--border);
+  border-top: 4px solid var(--dex-red);
   background: var(--bg-elevated);
   overflow: hidden;
   padding: 20px;
-  box-shadow: var(--shadow), var(--bevel);
+  box-shadow: var(--shadow), var(--mc-bevel);
 }
 
 .hero-glow {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.18;
+  opacity: 0.16;
 }
 
 .hero-grid {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 252px 1fr;
+  grid-template-columns: 256px 1fr;
   gap: 22px;
   align-items: stretch;
 }
@@ -1220,17 +1643,18 @@ button.type-badge:hover {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  background: color-mix(in srgb, var(--bg-inset) 82%, transparent);
-  border: 1px solid var(--border-strong);
-  border-radius: 15px;
+  background: color-mix(in srgb, var(--bg-inset) 88%, transparent);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
   padding: 14px 12px 12px;
   position: relative;
+  box-shadow: var(--mc-slot-bevel);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .hero-visual.is-shiny {
-  border-color: rgba(251, 191, 36, 0.55);
-  box-shadow: inset 0 0 36px rgba(251, 191, 36, 0.12), 0 0 24px rgba(251, 191, 36, 0.1);
+  border-color: var(--mc-gold);
+  box-shadow: inset 0 0 36px rgba(250, 204, 21, 0.14), 0 0 22px rgba(250, 204, 21, 0.16);
 }
 
 .hero-sprite-stage {
@@ -1240,37 +1664,50 @@ button.type-badge:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 11px;
+  border-radius: 7px;
+  overflow: hidden;
   background-image:
     linear-gradient(var(--grid-line) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
+.hero-sprite-stage::before {
+  content: '';
+  position: absolute;
+  width: 138px;
+  height: 138px;
+  border-radius: 50%;
+  border: 10px solid rgba(148, 163, 184, 0.06);
+  pointer-events: none;
+}
+
 .hero-sprite-img {
-  width: 182px;
-  height: 182px;
+  position: relative;
+  z-index: 2;
+  width: 180px;
+  height: 180px;
   object-fit: contain;
-  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.48));
   transition: transform 0.2s ease;
 }
 
 .hero-sprite-stage:hover .hero-sprite-img {
-  transform: scale(1.04);
+  transform: scale(1.05);
 }
 
 .shiny-sparkle-badge {
   position: absolute;
   top: 6px;
   right: 6px;
-  background: rgba(251, 191, 36, 0.22);
+  z-index: 3;
+  background: rgba(250, 204, 21, 0.24);
   color: #fde047;
-  border: 1px solid rgba(251, 191, 36, 0.55);
-  border-radius: 999px;
-  padding: 2px 8px;
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  border: 1px solid rgba(250, 204, 21, 0.6);
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-family: var(--font-pixel);
+  font-size: 0.6rem;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1289,21 +1726,21 @@ button.type-badge:hover {
   color: var(--text-muted);
   background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 5px;
   padding: 2px 10px;
 }
 
 .sprite-source-tag.cobblemon {
   border-color: var(--accent-border);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-bright);
 }
 
 /* Right Hero Column */
 .hero-info {
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -1320,20 +1757,21 @@ button.type-badge:hover {
   align-items: center;
   gap: 7px;
   flex-wrap: wrap;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--text-dim);
 }
 
 .hero-name {
   margin: 3px 0 0;
-  font-size: clamp(1.6rem, 3vw, 2.25rem);
-  font-weight: 900;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 3vw, 2.3rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.06;
 }
 
 .hero-variant-sub {
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.54em;
   color: var(--text-muted);
   margin-left: 10px;
@@ -1342,13 +1780,14 @@ button.type-badge:hover {
 
 /* Structured Variant Control Matrix */
 .variant-box {
-  background: color-mix(in srgb, var(--bg-inset) 78%, var(--bg-card));
-  border: 1px solid var(--border);
-  border-radius: 13px;
-  padding: 12px;
+  background: var(--bg-inset);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 11px 12px;
   display: flex;
   flex-direction: column;
   gap: 9px;
+  box-shadow: var(--mc-slot-bevel);
 }
 
 .variant-row {
@@ -1364,15 +1803,14 @@ button.type-badge:hover {
 }
 
 .variant-section-title {
-  font-size: 0.68rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.58rem;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--text-dim);
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-width: 96px;
+  min-width: 98px;
 }
 
 .variant-pills {
@@ -1383,17 +1821,18 @@ button.type-badge:hover {
 }
 
 .variant-btn {
-  border: 1px solid var(--border-strong);
+  border: 2px solid var(--border);
   background: var(--bg-card);
   color: var(--text-muted);
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   padding: 4px 10px;
-  font-size: 0.77rem;
+  font-size: 0.76rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  transition: all 0.13s ease;
+  box-shadow: var(--mc-bevel);
+  transition: all 0.12s ease;
 }
 
 .variant-btn:hover {
@@ -1402,29 +1841,29 @@ button.type-badge:hover {
 }
 
 .variant-btn.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #03150e;
+  background: var(--mc-emerald);
+  border-color: var(--mc-emerald-dark);
+  color: #03150c;
   font-weight: 800;
 }
 
 .variant-btn.regional-btn.active {
   background: linear-gradient(135deg, #38bdf8, #0284c7);
-  border-color: #38bdf8;
+  border-color: #0369a1;
   color: #ffffff;
 }
 
 .variant-btn.mega-btn.active {
   background: linear-gradient(135deg, #ec4899, #8b5cf6);
-  border-color: #ec4899;
+  border-color: #9d174d;
   color: #ffffff;
 }
 
 .tera-select-mini {
   height: 28px;
   padding: 0 8px;
-  border-radius: 7px;
-  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  border: 2px solid var(--border);
   background: var(--bg-card);
   color: var(--text);
   font-size: 0.74rem;
@@ -1441,25 +1880,26 @@ button.type-badge:hover {
 
 .hero-kpi {
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-xs);
   padding: 8px 10px;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  box-shadow: var(--mc-bevel);
 }
 
 .hero-kpi-label {
-  font-size: 0.64rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.54rem;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--text-dim);
 }
 
 .hero-kpi-val {
-  font-size: 0.88rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1475,7 +1915,7 @@ button.type-badge:hover {
   font-size: 0.72rem;
   font-weight: 600;
   padding: 3px 8px;
-  border-radius: 7px;
+  border-radius: 5px;
   background: var(--bg-inset);
   border: 1px solid var(--border);
   color: var(--text-muted);
@@ -1487,15 +1927,15 @@ button.type-badge:hover {
 /* Sticky Mini-HUD Tab Bar */
 .sticky-tabs-shell {
   position: sticky;
-  top: 57px;
+  top: 62px;
   z-index: 35;
-  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  background: var(--topbar-bg);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--border);
-  border-radius: 13px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
   padding: 5px 8px;
-  box-shadow: var(--shadow-sm), var(--bevel);
+  box-shadow: var(--shadow-sm), var(--mc-bevel);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1507,7 +1947,7 @@ button.type-badge:hover {
   align-items: center;
   gap: 8px;
   padding-right: 10px;
-  border-right: 1px solid var(--border);
+  border-right: 2px solid var(--border);
   flex-shrink: 0;
 }
 
@@ -1529,19 +1969,20 @@ button.type-badge:hover {
 }
 
 .tab-btn {
-  border: 1px solid transparent;
+  border: 2px solid transparent;
   background: transparent;
   color: var(--text-muted);
-  border-radius: 9px;
-  padding: 8px 13px;
-  font-size: 0.83rem;
+  border-radius: var(--radius-xs);
+  padding: 7px 12px;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: all 0.14s ease;
+  transition: all 0.13s ease;
 }
 
 .tab-btn:hover {
@@ -1552,22 +1993,22 @@ button.type-badge:hover {
 .tab-btn.active {
   background: var(--accent-soft);
   border-color: var(--accent-border);
-  color: var(--accent);
+  color: var(--accent-bright);
+  box-shadow: var(--mc-bevel);
 }
 
 .tab-count {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.6rem;
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--bg-inset);
   color: var(--text-muted);
 }
 
 .tab-btn.active .tab-count {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
-  color: var(--accent);
+  color: var(--accent-bright);
 }
 
 /* ==========================================================================
@@ -1587,10 +2028,10 @@ button.type-badge:hover {
 
 .panel {
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 2px solid var(--border);
   border-radius: var(--radius);
   padding: 16px;
-  box-shadow: var(--shadow-sm), var(--bevel);
+  box-shadow: var(--shadow-sm), var(--mc-bevel);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1606,9 +2047,9 @@ button.type-badge:hover {
 
 .panel-title {
   margin: 0;
-  font-size: 0.98rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+  font-size: 1.04rem;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1620,7 +2061,7 @@ button.type-badge:hover {
   margin-top: 2px;
 }
 
-/* Base Stats HUD with Tick Marks */
+/* Base Stats HUD with Blocky XP-Bar Feel */
 .stats-list {
   display: flex;
   flex-direction: column;
@@ -1629,32 +2070,32 @@ button.type-badge:hover {
 
 .stat-row {
   display: grid;
-  grid-template-columns: 62px 44px 1fr;
+  grid-template-columns: 68px 44px 1fr;
   align-items: center;
   gap: 10px;
 }
 
 .stat-name {
-  font-size: 0.77rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.62rem;
   color: var(--text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 .stat-val {
   font-family: var(--font-mono);
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   font-weight: 800;
   text-align: right;
 }
 
 .stat-track {
   position: relative;
-  height: 11px;
-  border-radius: 6px;
+  height: 13px;
+  border-radius: 4px;
   background: var(--bg-inset);
-  border: 1px solid var(--border);
+  border: 2px solid var(--border);
+  box-shadow: var(--mc-slot-bevel);
   overflow: hidden;
 }
 
@@ -1665,16 +2106,16 @@ button.type-badge:hover {
   background-image: repeating-linear-gradient(
     90deg,
     transparent 0,
-    transparent calc(25% - 1px),
-    rgba(255, 255, 255, 0.07) calc(25% - 1px),
-    rgba(255, 255, 255, 0.07) 25%
+    transparent calc(10% - 1px),
+    rgba(0, 0, 0, 0.25) calc(10% - 1px),
+    rgba(0, 0, 0, 0.25) 10%
   );
   pointer-events: none;
 }
 
 .stat-fill {
   height: 100%;
-  border-radius: 5px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28);
   transition: width 0.25s ease;
 }
 
@@ -1684,7 +2125,7 @@ button.type-badge:hover {
   justify-content: space-between;
   gap: 8px;
   padding-top: 10px;
-  border-top: 1px solid var(--border);
+  border-top: 2px solid var(--border);
   font-size: 0.84rem;
   font-weight: 700;
 }
@@ -1698,14 +2139,15 @@ button.type-badge:hover {
 
 .ability-card {
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 11px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
   text-align: left;
   width: 100%;
+  box-shadow: var(--mc-bevel);
   transition: border-color 0.14s ease, background 0.14s ease;
 }
 
@@ -1728,32 +2170,33 @@ button.type-badge:hover {
 }
 
 .ability-name {
-  font-weight: 800;
-  font-size: 0.89rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.94rem;
 }
 
 .hidden-badge {
-  font-size: 0.64rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.54rem;
   text-transform: uppercase;
   padding: 2px 7px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: rgba(167, 139, 250, 0.18);
   color: var(--purple);
-  border: 1px solid rgba(167, 139, 250, 0.42);
+  border: 1px solid rgba(167, 139, 250, 0.45);
 }
 
 .sim-active-badge {
-  font-size: 0.64rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.54rem;
   padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--accent);
-  color: #03150e;
+  border-radius: 4px;
+  background: var(--mc-emerald);
+  color: #03150c;
 }
 
 .ability-desc {
-  font-size: 0.78rem;
+  font-size: 0.79rem;
   color: var(--text-muted);
   line-height: 1.45;
 }
@@ -1773,12 +2216,12 @@ button.type-badge:hover {
 
 .matchup-row {
   display: grid;
-  grid-template-columns: 148px 1fr;
+  grid-template-columns: 152px 1fr;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--bg-card);
+  border-radius: var(--radius-xs);
+  background: var(--bg-inset);
   border: 1px solid var(--border);
 }
 
@@ -1791,20 +2234,19 @@ button.type-badge:hover {
 }
 
 .mult-chip {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.62rem;
   padding: 2px 6px;
-  border-radius: 6px;
-  min-width: 38px;
+  border-radius: 4px;
+  min-width: 42px;
   text-align: center;
 }
 
-.mult-4x { background: rgba(239, 68, 68, 0.22); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
-.mult-2x { background: rgba(249, 115, 22, 0.2); color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.38); }
-.mult-half { background: rgba(34, 197, 94, 0.18); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); }
-.mult-quarter { background: rgba(16, 185, 129, 0.22); color: #2dd4bf; border: 1px solid rgba(16, 185, 129, 0.4); }
-.mult-zero { background: rgba(167, 139, 250, 0.2); color: #c4b5fd; border: 1px solid rgba(167, 139, 250, 0.38); }
+.mult-4x { background: rgba(239, 68, 68, 0.22); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.42); }
+.mult-2x { background: rgba(249, 115, 22, 0.2); color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.4); }
+.mult-half { background: rgba(34, 197, 94, 0.18); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.38); }
+.mult-quarter { background: rgba(16, 185, 129, 0.22); color: #2dd4bf; border: 1px solid rgba(16, 185, 129, 0.42); }
+.mult-zero { background: rgba(167, 139, 250, 0.2); color: #c4b5fd; border: 1px solid rgba(167, 139, 250, 0.4); }
 
 /* Sizes + Visual Steve Scale Ruler */
 .size-grid {
@@ -1814,32 +2256,32 @@ button.type-badge:hover {
 }
 
 .size-box {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 11px;
+  background: var(--bg-inset);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-xs);
   padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 3px;
+  box-shadow: var(--mc-slot-bevel);
 }
 
 .size-box.highlight {
   border-color: var(--accent-border);
-  background: color-mix(in srgb, var(--accent-soft) 50%, var(--bg-card));
+  background: color-mix(in srgb, var(--accent-soft) 50%, var(--bg-inset));
 }
 
 .size-kicker {
-  font-size: 0.65rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.54rem;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--text-dim);
 }
 
 .size-big {
-  font-family: var(--font-mono);
-  font-size: 1.08rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 700;
 }
 
 .size-sub {
@@ -1849,8 +2291,8 @@ button.type-badge:hover {
 
 .scale-ruler {
   background: var(--bg-inset);
-  border: 1px solid var(--border);
-  border-radius: 11px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-xs);
   padding: 11px 12px;
   display: flex;
   flex-direction: column;
@@ -1859,7 +2301,7 @@ button.type-badge:hover {
 
 .scale-ruler-row {
   display: grid;
-  grid-template-columns: 92px 1fr 48px;
+  grid-template-columns: 96px 1fr 48px;
   align-items: center;
   gap: 8px;
   font-size: 0.74rem;
@@ -1871,15 +2313,15 @@ button.type-badge:hover {
 }
 
 .scale-ruler-track {
-  height: 7px;
-  border-radius: 999px;
+  height: 8px;
+  border-radius: 3px;
   background: var(--bg-card);
+  border: 1px solid var(--border);
   overflow: hidden;
 }
 
 .scale-ruler-bar {
   height: 100%;
-  border-radius: 999px;
 }
 
 .size-meta-row {
@@ -1928,12 +2370,12 @@ button.type-badge:hover {
   font-size: 0.74rem;
   font-weight: 700;
   padding: 6px 10px;
-  border-radius: 9px;
+  border-radius: var(--radius-xs);
   background: var(--bg-inset);
-  border: 1px solid var(--border-strong);
+  border: 2px solid var(--border-strong);
   color: var(--text);
-  min-width: 110px;
-  max-width: 260px;
+  min-width: 112px;
+  max-width: 265px;
   line-height: 1.3;
 }
 
@@ -1942,11 +2384,11 @@ button.type-badge:hover {
   align-items: center;
   gap: 10px;
   padding: 8px 13px 8px 8px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
   background: var(--bg-card);
   flex-shrink: 0;
-  box-shadow: var(--bevel);
+  box-shadow: var(--mc-bevel);
   transition: border-color 0.14s ease, transform 0.14s ease, background 0.14s ease;
 }
 
@@ -1991,8 +2433,8 @@ button.type-badge:hover {
 
 .moves-table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
   background: var(--bg-inset);
 }
 
@@ -2004,14 +2446,13 @@ button.type-badge:hover {
 
 .moves-table th {
   text-align: left;
-  font-size: 0.69rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.58rem;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--text-dim);
   padding: 10px 12px;
   background: var(--bg-card);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 2px solid var(--border);
   white-space: nowrap;
 }
 
@@ -2045,9 +2486,9 @@ button.type-badge:hover {
 }
 
 .power-bar-mini {
-  width: 34px;
-  height: 5px;
-  border-radius: 999px;
+  width: 36px;
+  height: 6px;
+  border-radius: 2px;
   background: var(--bg-soft);
   overflow: hidden;
   display: inline-block;
@@ -2056,15 +2497,14 @@ button.type-badge:hover {
 .power-bar-mini > span {
   display: block;
   height: 100%;
-  border-radius: 999px;
 }
 
 .cat-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 8px;
-  border-radius: 6px;
+  padding: 2px 7px;
+  border-radius: 4px;
   font-size: 0.69rem;
   font-weight: 800;
 }
@@ -2074,12 +2514,12 @@ button.type-badge:hover {
 .cat-T { background: rgba(148, 163, 184, 0.16); color: var(--text-muted); border: 1px solid var(--border); }
 
 .stab-tag {
-  font-size: 0.62rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.54rem;
   padding: 1px 5px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-bright);
   border: 1px solid var(--accent-border);
   margin-left: 6px;
 }
@@ -2090,18 +2530,19 @@ button.type-badge:hover {
 
 .cv-banner {
   border-radius: var(--radius);
-  border: 1px solid color-mix(in srgb, var(--accent-2) 38%, transparent);
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.1), rgba(16, 185, 129, 0.07));
+  border: 2px solid color-mix(in srgb, var(--accent-2) 45%, var(--border));
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.1), rgba(34, 197, 94, 0.08));
   padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  box-shadow: var(--mc-bevel);
 }
 
 .cv-guide-card {
-  border-radius: 13px;
-  border: 1px solid rgba(251, 191, 36, 0.35);
-  background: linear-gradient(135deg, rgba(251, 191, 36, 0.08), rgba(168, 85, 247, 0.06));
+  border-radius: var(--radius-sm);
+  border: 2px solid rgba(251, 191, 36, 0.4);
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.09), rgba(168, 85, 247, 0.07));
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -2114,8 +2555,8 @@ button.type-badge:hover {
   justify-content: space-between;
   gap: 10px;
   background: var(--bg-inset);
-  border: 1px solid var(--border-strong);
-  border-radius: 9px;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-xs);
   padding: 7px 11px;
   font-family: var(--font-mono);
   font-size: 0.77rem;
@@ -2131,13 +2572,13 @@ button.type-badge:hover {
 
 .spawn-card {
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 13px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  box-shadow: var(--bevel);
+  box-shadow: var(--mc-bevel);
 }
 
 .spawn-card-head {
@@ -2157,7 +2598,7 @@ button.type-badge:hover {
 .spawn-meta-item {
   background: var(--bg-inset);
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 6px;
   padding: 7px 9px;
   display: flex;
   flex-direction: column;
@@ -2165,10 +2606,9 @@ button.type-badge:hover {
 }
 
 .spawn-meta-label {
-  font-size: 0.64rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.54rem;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--text-dim);
   display: inline-flex;
   align-items: center;
@@ -2190,9 +2630,9 @@ button.type-badge:hover {
   font-size: 0.73rem;
   font-weight: 700;
   padding: 3px 9px;
-  border-radius: 7px;
+  border-radius: 5px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-bright);
   border: 1px solid var(--accent-border);
   transition: transform 0.1s ease, filter 0.12s ease;
 }
@@ -2206,7 +2646,7 @@ button.biome-chip:hover {
   font-size: 0.72rem;
   font-weight: 600;
   padding: 3px 8px;
-  border-radius: 7px;
+  border-radius: 5px;
   background: var(--bg-soft);
   color: var(--text-muted);
 }
@@ -2223,26 +2663,26 @@ button.biome-chip:hover {
 
 .comp-kpi {
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  box-shadow: var(--bevel);
+  box-shadow: var(--mc-bevel);
 }
 
 .comp-kpi-label {
-  font-size: 0.66rem;
-  font-weight: 800;
+  font-family: var(--font-pixel);
+  font-size: 0.56rem;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--text-dim);
 }
 
 .comp-kpi-val {
-  font-size: 0.98rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
 }
 
 .comp-kpi-desc {
@@ -2259,31 +2699,30 @@ button.biome-chip:hover {
 
 .comp-move-card {
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 7px;
-  box-shadow: var(--bevel);
+  box-shadow: var(--mc-bevel);
 }
 
 .move-slot-num {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: var(--accent);
+  font-family: var(--font-pixel);
+  font-size: 0.62rem;
+  color: var(--accent-bright);
   background: var(--accent-soft);
   border: 1px solid var(--accent-border);
-  border-radius: 6px;
-  padding: 1px 6px;
-  margin-right: 6px;
+  border-radius: 4px;
+  padding: 2px 5px;
+  margin-right: 7px;
 }
 
 .tera-card {
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 13px;
   display: flex;
   flex-direction: column;
@@ -2292,7 +2731,6 @@ button.biome-chip:hover {
 
 .tera-card.active {
   border-color: var(--accent-2);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-2) 35%, transparent);
 }
 
 .coverage-grid {
@@ -2303,8 +2741,8 @@ button.biome-chip:hover {
 
 .coverage-card {
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -2314,9 +2752,9 @@ button.biome-chip:hover {
 .export-pre {
   margin: 0;
   padding: 11px 13px;
-  border-radius: 10px;
+  border-radius: var(--radius-xs);
   background: var(--bg-inset);
-  border: 1px solid var(--border);
+  border: 2px solid var(--border);
   font-size: 0.77rem;
   line-height: 1.5;
   overflow-x: auto;
@@ -2334,11 +2772,11 @@ button.biome-chip:hover {
   z-index: 45;
   width: 40px;
   height: 40px;
-  border-radius: 11px;
-  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  border: 2px solid var(--border-strong);
   background: var(--bg-elevated);
   color: var(--text);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow), var(--mc-bevel);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2348,7 +2786,7 @@ button.biome-chip:hover {
 .scroll-top-btn:hover {
   transform: translateY(-2px);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-bright);
 }
 
 .toast {
@@ -2358,9 +2796,9 @@ button.biome-chip:hover {
   transform: translateX(-50%);
   z-index: 95;
   background: var(--bg-elevated);
-  border: 1px solid var(--accent);
+  border: 2px solid var(--accent);
   color: var(--text);
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
   padding: 9px 15px;
   font-size: 0.82rem;
   font-weight: 700;
@@ -2387,8 +2825,9 @@ button.biome-chip:hover {
   width: 100%;
   max-width: 460px;
   background: var(--bg-elevated);
-  border: 1px solid var(--border-strong);
-  border-radius: 16px;
+  border: 2px solid var(--border-strong);
+  border-top: 4px solid var(--dex-red);
+  border-radius: var(--radius);
   padding: 20px;
   box-shadow: var(--shadow);
   display: flex;
@@ -2398,7 +2837,7 @@ button.biome-chip:hover {
 
 .footer {
   margin-top: 28px;
-  border-top: 1px solid var(--border);
+  border-top: 2px solid var(--border);
   padding: 16px;
   text-align: center;
   font-size: 0.75rem;
@@ -2407,7 +2846,7 @@ button.biome-chip:hover {
 
 .empty-state {
   background: var(--bg-elevated);
-  border: 1px dashed var(--border-strong);
+  border: 2px dashed var(--border-strong);
   border-radius: var(--radius);
   padding: 36px 20px;
   text-align: center;
@@ -2419,7 +2858,7 @@ button.biome-chip:hover {
 }
 
 /* ==========================================================================
-   Responsive Breakpoints (Desktop -> Narrow Companion Window -> Mobile)
+   Responsive Breakpoints
    ========================================================================== */
 
 @media (max-width: 980px) {
@@ -2448,11 +2887,12 @@ button.biome-chip:hover {
   .search-kbd,
   .hide-sm,
   .hud-divider,
-  .kbd-hint {
+  .kbd-hint,
+  .pokedex-leds {
     display: none;
   }
   .sticky-tabs-shell {
-    top: 96px;
+    top: 100px;
     padding: 4px 6px;
   }
   .hero-card {
@@ -2482,14 +2922,14 @@ button.biome-chip:hover {
     grid-template-columns: 1fr;
   }
   .dex-card {
-    padding: 9px;
+    padding: 8px;
   }
   .dex-sprite-box {
-    height: 92px;
+    height: 94px;
   }
   .dex-sprite-img {
-    width: 80px;
-    height: 80px;
+    width: 78px;
+    height: 78px;
   }
   .main-container {
     padding: 12px;

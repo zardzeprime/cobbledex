@@ -4,7 +4,9 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Gem,
+  Gift,
   GitBranch,
   MapPin,
   Ruler,
@@ -13,6 +15,7 @@ import {
   Sparkles,
   Star,
   Swords,
+  Target,
   Zap
 } from 'lucide-react';
 import type { SpriteMode } from '../data/dataStore';
@@ -23,10 +26,14 @@ import type {
   PokemonDetail,
   PokemonType
 } from '../types/pokemon';
+import { getBiomePedestal } from '../utils/biomeTheme';
 import { buildCompetitiveSetup } from '../utils/competitiveEngine';
 import { buildVariantsList, formatDexNum } from '../utils/variantHelpers';
+import { CatchRateCalculator } from './CatchRateCalculator';
 import { CompetitiveTab } from './CompetitiveTab';
 import { EvolutionTree } from './EvolutionTree';
+import { MinecraftDropsGrid } from './MinecraftDropsGrid';
+import { MinecraftGamePanel } from './MinecraftGamePanel';
 import { MovesTab } from './MovesTab';
 import { PokemonSprite } from './PokemonSprite';
 import { SpawnsTab } from './SpawnsTab';
@@ -48,6 +55,7 @@ interface PokemonDetailViewProps {
   onToggleFav: (id: number) => void;
   onFilterType: (type: PokemonType) => void;
   onFilterBiome: (biome: string) => void;
+  onSearchDrop: (itemName: string) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -103,6 +111,7 @@ export function PokemonDetailView({
   onToggleFav,
   onFilterType,
   onFilterBiome,
+  onSearchDrop,
   onNotify
 }: PokemonDetailViewProps) {
   const variants = useMemo(() => buildVariantsList(pokemon), [pokemon]);
@@ -169,8 +178,12 @@ export function PokemonDetailView({
     [effectiveDefenseTypes, selectedAbilityId]
   );
 
-  const primaryColor = TYPE_META[variant.types[0]]?.color || '#10b981';
+  const primaryColor = TYPE_META[variant.types[0]]?.color || '#22c55e';
   const secondaryColor = TYPE_META[variant.types[1] || variant.types[0]]?.color || '#38bdf8';
+  const heroBiomes = pokemon.spawns.flatMap((s) => s.biomes);
+  if (pokemon.cobbleverseSpawn?.spawn) heroBiomes.push(pokemon.cobbleverseSpawn.spawn);
+  const heroPedestal = getBiomePedestal(heroBiomes, variant.types);
+  const activeDrops = variant.drops || pokemon.drops;
 
   const regionalVariants = variants.filter((v) => v.category === 'regional');
   const megaVariants = variants.filter((v) => v.category === 'mega');
@@ -296,6 +309,7 @@ export function PokemonDetailView({
                   SHINY
                 </span>
               )}
+              <span className={`biome-pedestal ${heroPedestal}`} aria-hidden="true" />
             </div>
 
             <div className="sprite-source-row">
@@ -370,6 +384,10 @@ export function PokemonDetailView({
                 ))}
               </div>
             </div>
+
+            {pokemon.pokedexDesc && (
+              <div className="pokedex-lore-box">{pokemon.pokedexDesc}</div>
+            )}
 
             {/* Organized 3-Row Variant & Tera Control Matrix */}
             <div className="variant-box">
@@ -622,7 +640,7 @@ export function PokemonDetailView({
             onClick={() => setActiveTab('spawns')}
           >
             <MapPin size={15} />
-            <span>Spawn (Cobblepedia)</span>
+            <span>Spawn &amp; Drops</span>
             <span className="tab-count">{pokemon.spawns.length || (pokemon.cobbleverseSpawn ? 1 : 0)}</span>
             <span className="kbd-hint">3</span>
           </button>
@@ -979,6 +997,59 @@ export function PokemonDetailView({
               onSelectPokemon={onSelectPokemon}
             />
           </div>
+
+          {/* Minecraft Drops (Inventory Slots) */}
+          <div className="panel span-6">
+            <div className="panel-header">
+              <h2 className="panel-title">
+                <Gift size={17} style={{ color: 'var(--warning)' }} />
+                Drops no Minecraft (Loot)
+              </h2>
+              <span className="pixel-font" style={{ fontSize: '0.58rem', color: 'var(--text-dim)' }}>
+                {activeDrops.length} ITEM(NS)
+              </span>
+            </div>
+
+            <MinecraftDropsGrid
+              drops={activeDrops}
+              dropsAmount={pokemon.dropsAmount}
+              onSearchDrop={onSearchDrop}
+            />
+          </div>
+
+          {/* Minecraft Behaviour & Cobblemon Riding Mount Stats */}
+          <div className="panel span-6">
+            <div className="panel-header">
+              <div>
+                <h2 className="panel-title">
+                  <Compass size={17} style={{ color: 'var(--accent-2)' }} />
+                  Mecânicas no Minecraft &amp; Montaria
+                </h2>
+                <div className="panel-sub">
+                  Ombro, luz dinâmica, comportamento, manada, fogo/água e status de montaria
+                </div>
+              </div>
+            </div>
+
+            <MinecraftGamePanel pokemon={pokemon} />
+          </div>
+
+          {/* Interactive Poké Ball Catch Calculator */}
+          <div className="panel span-12">
+            <div className="panel-header">
+              <div>
+                <h2 className="panel-title">
+                  <Target size={17} style={{ color: 'var(--dex-red)' }} />
+                  Calculadora de Captura (Poké Balls do Cobblemon)
+                </h2>
+                <div className="panel-sub">
+                  Taxa base <strong className="mono">{pokemon.catchRate} / 255</strong> — simule HP e status para escolher a melhor Poké Ball
+                </div>
+              </div>
+            </div>
+
+            <CatchRateCalculator catchRate={pokemon.catchRate} />
+          </div>
         </div>
       )}
 
@@ -987,7 +1058,13 @@ export function PokemonDetailView({
 
       {/* TAB 3: SPAWN (COBBLEPEDIA) */}
       {activeTab === 'spawns' && (
-        <SpawnsTab pokemon={pokemon} onFilterBiome={onFilterBiome} onNotify={onNotify} />
+        <SpawnsTab
+          pokemon={pokemon}
+          activeDrops={activeDrops}
+          onFilterBiome={onFilterBiome}
+          onSearchDrop={onSearchDrop}
+          onNotify={onNotify}
+        />
       )}
 
       {/* TAB 4: OTIMIZAÇÃO & COMPETITIVO */}

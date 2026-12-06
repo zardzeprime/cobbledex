@@ -11,12 +11,15 @@ import {
   Trees
 } from 'lucide-react';
 import { useState } from 'react';
-import type { PokemonDetail } from '../types/pokemon';
+import type { PokemonDetail, PokemonDrop } from '../types/pokemon';
 import { RARITY_META } from '../utils/variantHelpers';
+import { MinecraftDropsGrid } from './MinecraftDropsGrid';
 
 interface SpawnsTabProps {
   pokemon: PokemonDetail;
+  activeDrops?: PokemonDrop[];
   onFilterBiome?: (biome: string) => void;
+  onSearchDrop?: (itemName: string) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -28,7 +31,7 @@ function getRarityMeta(bucket: string) {
   return RARITY_META.common;
 }
 
-export function SpawnsTab({ pokemon, onFilterBiome, onNotify }: SpawnsTabProps) {
+export function SpawnsTab({ pokemon, activeDrops, onFilterBiome, onSearchDrop, onNotify }: SpawnsTabProps) {
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
 
   const handleCopyCommand = async (cmd: string) => {
@@ -334,28 +337,26 @@ export function SpawnsTab({ pokemon, onFilterBiome, onNotify }: SpawnsTabProps) 
         )}
       </div>
 
-      {/* Drops */}
-      {pokemon.drops.length > 0 && (
-        <div className="panel">
-          <div className="panel-header">
+      {/* Drops (Minecraft Inventory Slots) */}
+      <div className="panel">
+        <div className="panel-header">
+          <div>
             <h2 className="panel-title">
               <Gift size={17} style={{ color: 'var(--warning)' }} />
-              Drops no Cobblemon
+              Drops no Minecraft / Cobblemon
             </h2>
           </div>
-
-          <div className="comp-summary-grid">
-            {pokemon.drops.map((d, idx) => (
-              <div key={idx} className="comp-kpi">
-                <strong style={{ fontSize: '0.88rem' }}>{d.item}</strong>
-                <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                  Qtd: {d.qty} · Chance: {d.chance}
-                </span>
-              </div>
-            ))}
-          </div>
+          <span className="pixel-font" style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+            {(activeDrops || pokemon.drops).length} ITEM(NS)
+          </span>
         </div>
-      )}
+
+        <MinecraftDropsGrid
+          drops={activeDrops || pokemon.drops}
+          dropsAmount={pokemon.dropsAmount}
+          onSearchDrop={onSearchDrop}
+        />
+      </div>
     </div>
   );
 }

@@ -81,20 +81,25 @@ function loadShowdownModule(filePath, exportName) {
 // ---------------------------------------------------------------------------
 // 1. Load Showdown reference data
 // ---------------------------------------------------------------------------
-console.log('Loading Showdown metadata...');
+console.log('Loading Showdown metadata & Cobblemon PT-BR translations...');
 const sdDex = JSON.parse(fs.readFileSync(path.join(SHOWDOWN_DIR, 'pokedex.json'), 'utf8'));
 const sdMoves = JSON.parse(fs.readFileSync(path.join(SHOWDOWN_DIR, 'moves.json'), 'utf8'));
 const sdAbilities = loadShowdownModule(path.join(SHOWDOWN_DIR, 'abilities.js'), 'BattleAbilities');
 const textMoves = parseShowdownTextTs(path.join(SHOWDOWN_DIR, 'text-moves.ts'));
 const textAbilities = parseShowdownTextTs(path.join(SHOWDOWN_DIR, 'text-abilities.ts'));
 
-// Build compact moves-db.json & abilities-db.json
+const ptLangPath = path.join(SCRATCH, 'cobblemon-pt_br.json');
+const enLangPath = path.join(SCRATCH, 'cobblemon-en_us.json');
+const cobblePt = fs.existsSync(ptLangPath) ? JSON.parse(fs.readFileSync(ptLangPath, 'utf8')) : {};
+const cobbleEn = fs.existsSync(enLangPath) ? JSON.parse(fs.readFileSync(enLangPath, 'utf8')) : {};
+
+// Build compact moves-db.json & abilities-db.json (prioritizing official Cobblemon PT-BR descriptions!)
 // Move tuple: [name, typeLower, catChar ('P'|'S'|'T'), basePower, accuracy (0=always), pp, priority, shortDesc]
 const movesDb = {};
 for (const [id, mv] of Object.entries(sdMoves)) {
   const cat = mv.category === 'Physical' ? 'P' : mv.category === 'Special' ? 'S' : 'T';
   const acc = mv.accuracy === true ? 0 : Number(mv.accuracy || 0);
-  const desc = textMoves[id]?.shortDesc || mv.shortDesc || '';
+  const desc = cobblePt[`cobblemon.move.${id}.desc`] || textMoves[id]?.shortDesc || mv.shortDesc || '';
   movesDb[id] = [
     mv.name || titleCase(id),
     (mv.type || 'normal').toLowerCase(),
@@ -110,7 +115,7 @@ for (const [id, mv] of Object.entries(sdMoves)) {
 // Ability tuple: [name, shortDesc, rating]
 const abilitiesDb = {};
 for (const [id, ab] of Object.entries(sdAbilities)) {
-  const desc = textAbilities[id]?.shortDesc || '';
+  const desc = cobblePt[`cobblemon.ability.${id}.desc`] || textAbilities[id]?.shortDesc || '';
   abilitiesDb[id] = [ab.name || titleCase(id), desc, Number(ab.rating || 2)];
 }
 
@@ -1177,14 +1182,104 @@ for (let num = 1; num <= 1025; num++) {
     biomeCounts[bc] = (biomeCounts[bc] || 0) + 1;
   }
 
-  // Drops
-  const drops = (sp.drops?.entries || [])
-    .filter((d) => d.item)
-    .map((d) => ({
-      item: formatItemId(d.item),
-      qty: d.quantityRange || '1',
-      chance: d.percentage ? `${d.percentage}%` : '100%'
+  // Drops (rich Minecraft + Cobblemon loot table with itemId, mod namespace, PT-BR name & max rolls)
+  const parseDrops = (rawDrops) => {
+    const entries = (rawDrops?.entries || [])
+      .filter((d) => d.item)
+      .map((d) => {
+        const rawId = String(d.item);
+        const mod = rawId.startsWith('minecraft:') ? 'minecraft' : rawId.startsWith('cobblemon:') ? 'cobblemon' : 'mod';
+        const cleanSlug = rawId.replace(/^[a-z0-9_]+:/, '');
+        const ptItem =
+          cobblePt[`item.cobblemon.${cleanSlug}`] ||
+          cobblePt[`block.cobblemon.${cleanSlug}`] ||
+          '';
+        return {
+          itemId: rawId,
+          item: formatItemId(rawId),
+          ptName: ptItem || undefined,
+          mod,
+          qty: d.quantityRange ? String(d.quantityRange) : '1',
+          chance: d.percentage ? `${d.percentage}%` : '100%'
+        };
+      });
+    return {
+      amount: Number(rawDrops?.amount || entries.length || 0),
+      entries
+    };
+  };
+
+  const parsedDrops = parseDrops(sp.drops);
+  const drops = parsedDrops.entries;
+  const dropsAmount = parsedDrops.amount;
+
+  // Also capture regional/alternate form drops if present in Cobblemon species JSON
+  for (const fm of sp.forms || []) {
+    if (!fm.name || !fm.drops?.entries?.length) continue;
+    const fmKey = toId(fm.name);
+    const targetForm = forms.find((f) => f.id === fmKey);
+    if (targetForm) {
+      targetForm.drops = parseDrops(fm.drops).entries;
+    }
+  }
+
+  // Official Cobblemon Pokédex flavor text (PT-BR with EN fallback)
+  const pokedexDesc = (sp.pokedex || [])
+    .map((pk) => cobblePt[pk] || cobbleEn[pk] || '')
+    .filter(Boolean)
+    .join(' ');
+
+  // Riding (Cobblemon 1.7/1.8 Mount Stats: AIR / LAND / LIQUID)
+  const RIDE_STYLE_PT = {
+    'cobblemon:air/bird': 'Voo (Ave / Planador)',
+    'cobblemon:air/hover': 'Voo (Flutuante)',
+    'cobblemon:air/jet': 'Voo (Jato)',
+    'cobblemon:air/rocket': 'Voo (Foguete)',
+    'cobblemon:land/horse': 'Terra (Galope)',
+    'cobblemon:land/vehicle': 'Terra (Veículo)',
+    'cobblemon:liquid/boat': 'Água (Superfície)',
+    'cobblemon:liquid/dolphin': 'Água (Mergulho)',
+    'cobblemon:liquid/submarine': 'Água (Submarino)'
+  };
+  let riding = null;
+  if (sp.riding?.behaviours && Object.keys(sp.riding.behaviours).length > 0) {
+    const modes = Object.entries(sp.riding.behaviours).map(([modeKey, cfg]) => ({
+      mode: modeKey,
+      style: RIDE_STYLE_PT[cfg.key] || titleCase(String(cfg.key || modeKey).replace(/^cobblemon:/, '')),
+      stats: cfg.stats || {}
     }));
+    riding = {
+      seats: Array.isArray(sp.riding.seats) ? sp.riding.seats.length : 1,
+      modes
+    };
+  }
+
+  // Minecraft In-Game Behaviour (sleep, fire/lava immunity, swimming, flying, herd, combat)
+  const beh = sp.behaviour || {};
+  const mov = beh.moving || {};
+  const swim = mov.swim || {};
+  const rest = beh.resting || {};
+  const herd = beh.herd || {};
+  const combat = beh.combat || {};
+  const behaviour = {
+    fireImmune: Boolean(beh.fireImmune),
+    canFly: Boolean(mov.fly?.canFly),
+    canBreatheUnderwater: Boolean(swim.canBreatheUnderwater),
+    canWalkOnWater: Boolean(swim.canWalkOnWater),
+    canSwimInLava: Boolean(swim.canSwimInLava),
+    canWalkOnLava: Boolean(swim.canWalkOnLava),
+    avoidsWater: Boolean(swim.avoidsWater),
+    canSleep: Boolean(rest.canSleep),
+    willSleepOnBed: Boolean(rest.willSleepOnBed),
+    sleepLight: rest.light ? String(rest.light) : undefined,
+    herdMax: Number(herd.maxSize || 0),
+    willDefendOwner: Boolean(combat.willDefendOwner),
+    willDefendSelf: Boolean(combat.willDefendSelf),
+    willFlee: Boolean(combat.willFlee)
+  };
+  const shoulderMountable = Boolean(sp.shoulderMountable);
+  const lightLevel = Number(sp.lightingData?.lightLevel || 0);
+  const baseExp = Number(sp.baseExperienceYield || 0);
 
   // Moves
   const moves = parseCobblemonMoves(sp.moves, evoMovesByTargetKey[key]);
@@ -1225,6 +1320,13 @@ for (let num = 1; num <= 1025; num++) {
     if (/shadow/.test(fn)) formSearchTokens.add('shadow');
   }
 
+  const dropSearchTokens = new Set();
+  for (const d of drops) {
+    dropSearchTokens.add(d.item);
+    if (d.ptName) dropSearchTokens.add(d.ptName);
+  }
+  const rideModes = riding ? riding.modes.map((m) => m.mode) : [];
+
   // Index entry (ultra-compact for fast boot & low RAM)
   dexIndex.push({
     id: num,
@@ -1240,6 +1342,12 @@ for (let num = 1; num <= 1025; num++) {
     biomeSearch: [...biomeSearchText].join(' ').slice(0, 180),
     formSearch: [...formSearchTokens].join(' '),
     formList,
+    dropSearch: [...dropSearchTokens].join(' '),
+    dropCount: drops.length,
+    rideable: Boolean(riding),
+    rideModes,
+    shoulderMountable,
+    lightLevel,
     hasMega: forms.some((f) => f.category === 'mega'),
     hasRegional: forms.some((f) => f.category === 'regional'),
     hasSpecial: forms.some((f) => f.category === 'special' || f.category === 'gmax'),
@@ -1258,6 +1366,7 @@ for (let num = 1; num <= 1025; num++) {
     slug: key,
     name: sp.name,
     gen,
+    pokedexDesc,
     types: baseTypes,
     stats: baseStats,
     bst,
@@ -1265,6 +1374,7 @@ for (let num = 1; num <= 1025; num++) {
     size,
     catchRate: Number(sp.catchRate ?? 45),
     baseFriendship: Number(sp.baseFriendship ?? 50),
+    baseExp,
     maleRatio: sp.maleRatio ?? 0.5,
     eggGroups: (sp.eggGroups || []).map(titleCase),
     eggCycles: Number(sp.eggCycles ?? 20),
@@ -1276,12 +1386,17 @@ for (let num = 1; num <= 1025; num++) {
     isMythical,
     isParadox,
     isUltraBeast,
+    shoulderMountable,
+    lightLevel,
+    riding,
+    behaviour,
     forms,
     evolutions: evoChain,
     moves,
     spawns: cobbleSpawns,
     cobbleverseSpawn: cvRow,
     cobbleverseGuides: cvGuides,
+    dropsAmount,
     drops
   };
 }

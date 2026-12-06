@@ -1,8 +1,9 @@
 import { memo } from 'react';
-import { Star } from 'lucide-react';
+import { Compass, Lightbulb, Sparkles, Star } from 'lucide-react';
 import type { SpriteMode } from '../data/dataStore';
 import { TYPE_META } from '../data/typesChart';
 import type { DexIndexItem } from '../types/pokemon';
+import { getBiomePedestal } from '../utils/biomeTheme';
 import { formatDexNum, RARITY_META } from '../utils/variantHelpers';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
@@ -26,8 +27,9 @@ export const PokemonCard = memo(function PokemonCard({
 }: PokemonCardProps) {
   const rarity = RARITY_META[item.rarity] || RARITY_META.common;
   const primaryBiome = item.biomes[0] || 'Especial / Evento';
-  const primaryColor = TYPE_META[item.types[0]]?.color || '#10b981';
+  const primaryColor = TYPE_META[item.types[0]]?.color || '#22c55e';
   const secondaryColor = TYPE_META[item.types[1] || item.types[0]]?.color || primaryColor;
+  const pedestal = getBiomePedestal(item.biomes, item.types);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -64,13 +66,14 @@ export const PokemonCard = memo(function PokemonCard({
             implemented={item.implemented}
             mode={spriteMode}
           />
+          <span className={`biome-pedestal ${pedestal}`} aria-hidden="true" />
         </div>
 
         <div className="dex-compact-body">
           <div className="dex-compact-head">
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
               <span className="dex-num">{formatDexNum(item.id)}</span>
-              <span className="dex-name" title={item.name} style={{ fontSize: '0.88rem' }}>
+              <span className="dex-name" title={item.name} style={{ fontSize: '0.9rem' }}>
                 {item.name}
               </span>
             </div>
@@ -93,7 +96,7 @@ export const PokemonCard = memo(function PokemonCard({
                 <TypeBadge key={t} type={t} size="sm" />
               ))}
             </div>
-            <span className="mono" style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-dim)' }}>
+            <span className="pixel-font" style={{ fontSize: '0.58rem', color: 'var(--text-dim)' }}>
               BST {item.bst}
             </span>
           </div>
@@ -151,8 +154,29 @@ export const PokemonCard = memo(function PokemonCard({
       <div className="dex-sprite-box">
         <div
           className="dex-sprite-aura"
-          style={{ background: `radial-gradient(circle at 50% 55%, ${primaryColor}, transparent 70%)` }}
+          style={{ background: `radial-gradient(circle at 50% 52%, ${primaryColor}, transparent 70%)` }}
         />
+
+        {(item.rideable || item.shoulderMountable || (item.lightLevel && item.lightLevel > 0)) && (
+          <div className="dex-mc-icons">
+            {item.rideable && (
+              <span className="mc-mini-badge" title={`Montável (${(item.rideModes || []).join('/')})`}>
+                <Compass size={11} />
+              </span>
+            )}
+            {item.shoulderMountable && (
+              <span className="mc-mini-badge shoulder" title="Pousa no Ombro no Minecraft">
+                <Sparkles size={11} />
+              </span>
+            )}
+            {item.lightLevel && item.lightLevel > 0 ? (
+              <span className="mc-mini-badge light" title={`Emite Luz Nv. ${item.lightLevel}`}>
+                <Lightbulb size={11} />
+              </span>
+            ) : null}
+          </div>
+        )}
+
         <PokemonSprite
           dexId={item.id}
           name={item.name}
@@ -161,9 +185,13 @@ export const PokemonCard = memo(function PokemonCard({
           implemented={item.implemented}
           mode={spriteMode}
         />
+
         <span className="dex-bst-pill" title="Total de Status Base (BST)">
           BST {item.bst}
         </span>
+
+        {/* Minecraft Biome Block Pedestal */}
+        <span className={`biome-pedestal ${pedestal}`} title={`Bioma: ${primaryBiome}`} aria-hidden="true" />
       </div>
 
       <div className="dex-name" title={item.name}>

@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
   Check,
+  Compass,
   Download,
   HardDriveDownload,
   LayoutGrid,
+  Lightbulb,
   List,
   Moon,
   Search,
@@ -54,7 +56,7 @@ import { PokemonDetailView } from './components/PokemonDetailView';
 import { PokemonSprite } from './components/PokemonSprite';
 import { TypeBadge } from './components/TypeBadge';
 
-type QuickPreset = 'all' | 'favorites' | 'mega' | 'regional' | 'legendary' | 'starter' | 'special';
+type QuickPreset = 'all' | 'favorites' | 'mega' | 'regional' | 'legendary' | 'starter' | 'special' | 'rideable' | 'shoulder' | 'light';
 type SortMode = 'id' | 'name' | 'bst' | 'atk' | 'spa' | 'spe';
 type ViewDensity = 'grid' | 'compact';
 
@@ -388,7 +390,7 @@ export function App() {
 
   const favSet = useMemo(() => new Set(favorites), [favorites]);
 
-  // Precomputed normalized index for zero-lag multi-token search (including all 470+ alternate forms & form types!)
+  // Precomputed normalized index for zero-lag multi-token search (names, forms, types, biomes & Minecraft drops!)
   const searchableIndex = useMemo(() => {
     return dexIndex.map((p) => {
       const typesForSearch = p.allTypes?.length ? p.allTypes : p.types;
@@ -396,12 +398,13 @@ export function App() {
       const enTypes = typesForSearch.join(' ');
       const biomesText = normalizeText(`${p.biomes.join(' ')} ${p.biomeSearch}`);
       const formsText = normalizeText(p.formSearch || '');
+      const dropsText = normalizeText(p.dropSearch || '');
       return {
         item: p,
         allTypes: typesForSearch,
         idStr: String(p.id),
         paddedId: String(p.id).padStart(4, '0'),
-        haystack: `${normalizeText(p.name)} ${p.slug} ${formsText} ${ptTypes} ${enTypes} ${biomesText}`
+        haystack: `${normalizeText(p.name)} ${p.slug} ${formsText} ${ptTypes} ${enTypes} ${biomesText} ${dropsText}`
       };
     });
   }, [dexIndex]);
@@ -454,14 +457,22 @@ export function App() {
     let legendary = 0;
     let starter = 0;
     let special = 0;
+    let rideable = 0;
+    let shoulder = 0;
+    let light = 0;
+    let withDrops = 0;
     for (const p of dexIndex) {
       if (p.hasMega) mega++;
       if (p.hasRegional) regional++;
       if (p.isLegendary || p.isMythical || p.isUltraBeast || p.isParadox) legendary++;
       if (p.isStarter) starter++;
       if (p.hasSpecial) special++;
+      if (p.rideable) rideable++;
+      if (p.shoulderMountable) shoulder++;
+      if (p.lightLevel && p.lightLevel > 0) light++;
+      if (p.dropCount && p.dropCount > 0) withDrops++;
     }
-    return { mega, regional, legendary, starter, special };
+    return { mega, regional, legendary, starter, special, rideable, shoulder, light, withDrops };
   }, [dexIndex]);
 
   const filteredList = useMemo(() => {
@@ -481,6 +492,9 @@ export function App() {
       if (preset === 'legendary' && !p.isLegendary && !p.isMythical && !p.isUltraBeast && !p.isParadox) continue;
       if (preset === 'starter' && !p.isStarter) continue;
       if (preset === 'special' && !p.hasSpecial) continue;
+      if (preset === 'rideable' && !p.rideable) continue;
+      if (preset === 'shoulder' && !p.shoulderMountable) continue;
+      if (preset === 'light' && !(p.lightLevel && p.lightLevel > 0)) continue;
 
       if (selectedTypes.length > 0 && !selectedTypes.every((t) => entry.allTypes.includes(t))) continue;
       if (biomeFilter !== 'all' && !p.biomes.includes(biomeFilter)) continue;
@@ -634,6 +648,20 @@ export function App() {
     [biomes, handleGoHome]
   );
 
+  const handleJumpSearchDrop = useCallback(
+    (itemName: string) => {
+      setPreset('all');
+      setSelectedTypes([]);
+      setBiomeFilter('all');
+      setGenFilter('all');
+      setRarityFilter('all');
+      setQuery(itemName);
+      handleGoHome();
+      notify(`Filtrando Pokémon que dropam: ${itemName}`);
+    },
+    [handleGoHome, notify]
+  );
+
   const advancedFilterCount =
     selectedTypes.length +
     (biomeFilter !== 'all' ? 1 : 0) +
@@ -646,21 +674,29 @@ export function App() {
 
   return (
     <div className="app-shell">
-      {/* Command Center Topbar HUD */}
+      {/* Pokédex × Minecraft Chassis Topbar */}
       <header className="topbar">
+        <div className="pokedex-top-rail" aria-hidden="true" />
         <div className="topbar-inner">
           <button type="button" className="brand-btn" onClick={handleGoHome} title="Voltar para a Pokédex">
-            <span className="brand-icon-wrap">
-              <img src="/favicon.svg" alt="CobbleDex" className="brand-icon" />
-              <span
-                className={`status-beacon${isOffline ? ' offline' : ''}`}
-                title={isOffline ? 'Modo Offline' : 'Online'}
-              />
+            <span className="pokedex-emblem">
+              <span className="brand-icon-wrap">
+                <img src="/favicon.svg" alt="CobbleDex" className="brand-icon" />
+                <span
+                  className={`status-beacon${isOffline ? ' offline' : ''}`}
+                  title={isOffline ? 'Modo Offline' : 'Online'}
+                />
+              </span>
+              <span className="pokedex-leds" aria-hidden="true">
+                <span className="pokedex-led red" />
+                <span className="pokedex-led amber" />
+                <span className="pokedex-led green" />
+              </span>
             </span>
             <div className="brand-text">
               <span className="brand-title">
                 CobbleDex
-                <span className="brand-badge">PWA</span>
+                <span className="brand-badge">DEX</span>
               </span>
               <span className="brand-sub">Cobblemon &amp; Cobbleverse</span>
             </div>
@@ -673,7 +709,7 @@ export function App() {
               ref={searchInputRef}
               type="search"
               className="search-input"
-              placeholder="Nome, #número, tipo ou bioma (ex: fogo nether)..."
+              placeholder="Nome, #ID, tipo, bioma ou drop (ex: blaze powder, nether)..."
               value={query}
               onFocus={() => setSearchFocused(true)}
               onChange={(e) => setQuery(e.target.value)}
@@ -888,11 +924,38 @@ export function App() {
               onToggleFav={toggleFav}
               onFilterType={handleJumpFilterType}
               onFilterBiome={handleJumpFilterBiome}
+              onSearchDrop={handleJumpSearchDrop}
               onNotify={notify}
             />
           )
         ) : (
           <>
+            {/* Authentic Pokédex × Minecraft Cobblepedia Status Strip */}
+            <div className="cobble-banner-strip">
+              <div className="cobble-banner-left">
+                <span className="cobble-banner-title">
+                  Cobblepedia Desbloqueada — Pokémon &amp; Minecraft
+                </span>
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                  Spawns por bioma, drops de itens, montarias, evoluções e builds competitivas
+                </span>
+              </div>
+              <div className="cobble-banner-stats">
+                <span className="hud-stat-chip">
+                  <strong>{dexIndex.length}</strong> Espécies
+                </span>
+                <span className="hud-stat-chip">
+                  <strong>{presetCounts.withDrops}</strong> c/ Drops
+                </span>
+                <span className="hud-stat-chip">
+                  <strong>{presetCounts.rideable}</strong> Montarias
+                </span>
+                <span className="hud-stat-chip">
+                  <strong>{presetCounts.shoulder}</strong> Ombro
+                </span>
+              </div>
+            </div>
+
             {/* Recents Quick Access Strip */}
             {recentItems.length > 0 && !hasActiveFilters && (
               <div className="recent-strip" aria-label="Visualizados recentemente">
@@ -979,6 +1042,36 @@ export function App() {
                   >
                     <span>Especiais</span>
                     <span className="chip-count">{presetCounts.special}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`chip-btn ${preset === 'rideable' ? 'active' : ''}`}
+                    onClick={() => setPreset(preset === 'rideable' ? 'all' : 'rideable')}
+                    title="Pokémon montáveis no Cobblemon (Ar, Terra ou Água)"
+                  >
+                    <Compass size={13} />
+                    <span>Montáveis</span>
+                    <span className="chip-count">{presetCounts.rideable}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`chip-btn ${preset === 'shoulder' ? 'active' : ''}`}
+                    onClick={() => setPreset(preset === 'shoulder' ? 'all' : 'shoulder')}
+                    title="Pokémon que pousam no ombro do jogador no Minecraft"
+                  >
+                    <Sparkles size={13} />
+                    <span>Ombro</span>
+                    <span className="chip-count">{presetCounts.shoulder}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`chip-btn ${preset === 'light' ? 'active' : ''}`}
+                    onClick={() => setPreset(preset === 'light' ? 'all' : 'light')}
+                    title="Pokémon que emitem luz dinâmica no Minecraft"
+                  >
+                    <Lightbulb size={13} />
+                    <span>Luz</span>
+                    <span className="chip-count">{presetCounts.light}</span>
                   </button>
                 </div>
 
