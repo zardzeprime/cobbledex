@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v2.0.0';
+const CACHE_VERSION = 'v2.1.0';
 const SHELL_CACHE = `cobbledex-shell-${CACHE_VERSION}`;
 const DATA_CACHE = `cobbledex-data-${CACHE_VERSION}`;
 const SPRITE_CACHE = `cobbledex-sprites-${CACHE_VERSION}`;

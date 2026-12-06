@@ -56,13 +56,14 @@ export function MovesTab({ variant, movesDb }: MovesTabProps) {
   ];
 
   const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const list: {
       rowKey: string;
       learnLabel: string;
       learnOrder: number;
       id: string;
       name: string;
+      enName?: string;
       type: PokemonType;
       category: MoveCategory;
       power: number;
@@ -82,6 +83,7 @@ export function MovesTab({ variant, movesDb }: MovesTabProps) {
         learnOrder,
         id,
         name: mv[0],
+        enName: mv[8],
         type: mv[1],
         category: mv[2],
         power: mv[3],
@@ -123,13 +125,12 @@ export function MovesTab({ variant, movesDb }: MovesTabProps) {
       if (stabOnly && !m.stab) return false;
       if (typeFilter !== 'all' && m.type !== typeFilter) return false;
       if (catFilter !== 'all' && m.category !== catFilter) return false;
-      if (
-        q &&
-        !m.name.toLowerCase().includes(q) &&
-        !m.shortDesc.toLowerCase().includes(q) &&
-        !TYPE_META[m.type].pt.toLowerCase().includes(q)
-      ) {
-        return false;
+      if (q) {
+        const hay = `${m.name} ${m.enName || ''} ${m.shortDesc} ${TYPE_META[m.type].pt}`
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '');
+        if (!hay.includes(q)) return false;
       }
       return true;
     });
@@ -272,19 +273,26 @@ export function MovesTab({ variant, movesDb }: MovesTabProps) {
                     </td>
                   )}
                   <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
-                    {m.name}
-                    {m.stab && <span className="stab-tag">STAB</span>}
-                    {m.priority !== 0 && (
-                      <span
-                        className="stab-tag"
-                        style={{
-                          background: 'rgba(56, 189, 248, 0.16)',
-                          color: 'var(--accent-2)',
-                          borderColor: 'rgba(56, 189, 248, 0.4)'
-                        }}
-                      >
-                        {m.priority > 0 ? `+${m.priority}` : m.priority}
-                      </span>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+                      <span>{m.name}</span>
+                      {m.stab && <span className="stab-tag">STAB</span>}
+                      {m.priority !== 0 && (
+                        <span
+                          className="stab-tag"
+                          style={{
+                            background: 'rgba(56, 189, 248, 0.16)',
+                            color: 'var(--accent-2)',
+                            borderColor: 'rgba(56, 189, 248, 0.4)'
+                          }}
+                        >
+                          {m.priority > 0 ? `+${m.priority}` : m.priority}
+                        </span>
+                      )}
+                    </div>
+                    {m.enName && m.enName.toLowerCase() !== m.name.toLowerCase() && (
+                      <div style={{ fontSize: '0.69rem', fontWeight: 500, color: 'var(--text-dim)' }}>
+                        {m.enName}
+                      </div>
                     )}
                   </td>
                   <td>

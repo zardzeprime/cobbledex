@@ -762,7 +762,14 @@ export function PokemonDetailView({
                     onClick={() => setSelectedAbilityId(isSel ? undefined : ab.id)}
                   >
                     <div className="ability-top">
-                      <span className="ability-name">{info?.[0] || ab.id}</span>
+                      <span className="ability-name">
+                        {info?.[0] || ab.id}
+                        {info?.[3] && info[3].toLowerCase() !== info[0].toLowerCase() && (
+                          <span style={{ fontSize: '0.74rem', fontWeight: 500, color: 'var(--text-dim)', marginLeft: 6 }}>
+                            ({info[3]})
+                          </span>
+                        )}
+                      </span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                         {isSel && <span className="sim-active-badge">Simulando ✓</span>}
                         {ab.hidden && <span className="hidden-badge">Oculta (HA)</span>}

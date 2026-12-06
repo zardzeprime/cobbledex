@@ -16,6 +16,7 @@ import type {
 export interface RecommendedMove {
   id: string;
   name: string;
+  enName?: string;
   type: PokemonType;
   category: 'P' | 'S' | 'T';
   power: number;
@@ -60,9 +61,9 @@ export interface StatProjection {
 export interface CompetitiveBuild {
   role: string;
   archetype: 'physical' | 'special' | 'mixed' | 'tank-phys' | 'tank-spec' | 'support';
-  ability: { id: string; name: string; hidden: boolean; desc: string; reason: string };
-  item: { name: string; reason: string };
-  nature: { name: string; plus: string; minus: string; summary: string };
+  ability: { id: string; name: string; enName?: string; hidden: boolean; desc: string; reason: string };
+  item: { name: string; enName?: string; reason: string };
+  nature: { name: string; enName?: string; plus: string; minus: string; summary: string };
   evSpreadText: string;
   evs: [number, number, number, number, number, number];
   statProjections: StatProjection[];
@@ -73,6 +74,55 @@ export interface CompetitiveBuild {
   coverage: CoverageAnswer[];
   synergyTypes: PokemonType[];
   showdownExport: string;
+}
+
+const HELD_ITEM_PT: Record<string, string> = {
+  'Life Orb': 'Orbe da Vida',
+  'Choice Band': 'Faixa da Escolha',
+  'Choice Specs': 'Lentes da Escolha',
+  'Choice Scarf': 'Lenço da Escolha',
+  'Leftovers': 'Sobras',
+  'Heavy-Duty Boots': 'Botas Grossas',
+  'Focus Sash': 'Cinta de Foco',
+  'Rocky Helmet': 'Capacete Rochoso',
+  'Black Sludge': 'Lodo Negro',
+  'Flame Orb': 'Orbe Ardente',
+  'Toxic Orb': 'Orbe Tóxico',
+  'Eviolite': 'Eviolita',
+  'Light Ball': 'Bola de Luz',
+  'Thick Club': 'Osso Grosso',
+  'Loaded Dice': 'Dado Carregado',
+  'Booster Energy': 'Energia Impulsionadora',
+  'Blue Orb': 'Orbe Azul',
+  'Red Orb': 'Orbe Vermelho',
+  'Rusted Sword': 'Espada Enferrujada',
+  'Rusted Shield': 'Escudo Enferrujado',
+  'Griseous Core': 'Núcleo Cinzento',
+  'Adamant Crystal': 'Cristal Adamante',
+  'Lustrous Globe': 'Globo Lustroso',
+  'Wellspring Mask': 'Máscara da Nascente',
+  'Hearthflame Mask': 'Máscara da Fornalha',
+  'Cornerstone Mask': 'Máscara da Pedra Angular',
+  'Rocky Helmet / Leftovers': 'Capacete Rochoso / Sobras',
+  'Focus Sash / Heavy-Duty Boots': 'Cinta de Foco / Botas Grossas',
+  'Life Orb / Heavy-Duty Boots (Dragon Ascent)': 'Orbe da Vida / Botas Grossas (Ascensão do Dragão)'
+};
+
+const NATURE_PT: Record<string, string> = {
+  Jolly: 'Alegre',
+  Adamant: 'Firme',
+  Timid: 'Tímida',
+  Modest: 'Modesta',
+  Naive: 'Ingênua',
+  Impish: 'Levada',
+  Bold: 'Ousada',
+  Careful: 'Cuidadosa',
+  Calm: 'Calma'
+};
+
+function translateHeldItem(enName: string): { pt: string; en: string } {
+  if (HELD_ITEM_PT[enName]) return { pt: HELD_ITEM_PT[enName], en: enName };
+  return { pt: enName, en: enName };
 }
 
 // Well-known Mega Stones & Signature Held Items
@@ -265,6 +315,7 @@ export function buildCompetitiveSetup(
   const scoredAbilities = variant.abilities.map((ab) => {
     const info = abilitiesDb[ab.id];
     const name = info?.[0] || ab.id;
+    const enName = info?.[3] || name;
     const desc = info?.[1] || 'Habilidade característica da espécie.';
     let score = info?.[2] ?? 2;
     if (ab.id === 'hugepower' || ab.id === 'purepower' || ab.id === 'speedboost' || ab.id === 'protean' || ab.id === 'libero') score += 3;
@@ -275,12 +326,13 @@ export function buildCompetitiveSetup(
     if (ab.id === 'solarpower' && spa >= 90) score += 1.4;
     if (ab.id === 'levitate') score += 1.5;
     if (ab.id === 'truant' || ab.id === 'slowstart' || ab.id === 'defeatist') score -= 4;
-    return { ...ab, name, desc, score };
+    return { ...ab, name, enName, desc, score };
   });
   scoredAbilities.sort((a, b) => b.score - a.score);
   const chosenAb = scoredAbilities[0] || {
     id: 'pressure',
-    name: 'Pressure',
+    name: 'Pressão',
+    enName: 'Pressure',
     hidden: false,
     desc: 'Aumenta o consumo de PP do oponente.',
     score: 2
@@ -478,25 +530,26 @@ export function buildCompetitiveSetup(
     const mv = movesDb[mvId];
     if (!mv) continue;
     const [name, type, cat, power, accuracy, pp, priority] = mv;
+    const enName = mv[8] || name;
 
     if (cat === 'T') {
       if ((preferredCat === 'P' || preferredCat === 'M') && SETUP_PHYSICAL.has(mvId)) {
         const s = mvId === 'shellsmash' ? 100 : mvId === 'dragondance' || mvId === 'shiftgear' ? 96 : mvId === 'swordsdance' ? 92 : 82;
         setupCandidates.push({
-          id: mvId, name, type, category: cat, power, accuracy, pp, source, tag: 'Setup',
+          id: mvId, name, enName, type, category: cat, power, accuracy, pp, source, tag: 'Setup',
           reason: 'Amplifica ofensiva para varrer o time adversário.',
           score: s
         });
       } else if ((preferredCat === 'S' || preferredCat === 'M') && SETUP_SPECIAL.has(mvId)) {
         const s = mvId === 'shellsmash' || mvId === 'quiverdance' || mvId === 'geomancy' ? 100 : mvId === 'nastyplot' || mvId === 'tailglow' ? 94 : 84;
         setupCandidates.push({
-          id: mvId, name, type, category: cat, power, accuracy, pp, source, tag: 'Setup',
+          id: mvId, name, enName, type, category: cat, power, accuracy, pp, source, tag: 'Setup',
           reason: 'Multiplica Ataque Especial para derrubar muralhas.',
           score: s
         });
       } else if (RECOVERY_MOVES.has(mvId)) {
         supportCandidates.push({
-          id: mvId, name, type, category: cat, power, accuracy, pp, source, tag: 'Suporte',
+          id: mvId, name, enName, type, category: cat, power, accuracy, pp, source, tag: 'Suporte',
           reason: 'Recuperação confiável de HP para sustentar trocas longas.',
           score: 95
         });
@@ -508,7 +561,7 @@ export function buildCompetitiveSetup(
             ? 86
             : 78;
         supportCandidates.push({
-          id: mvId, name, type, category: cat, power, accuracy, pp, source, tag: 'Suporte',
+          id: mvId, name, enName, type, category: cat, power, accuracy, pp, source, tag: 'Suporte',
           reason: 'Controle de campo, status ou momentum estratégico.',
           score: utilScore
         });
@@ -554,7 +607,7 @@ export function buildCompetitiveSetup(
       : `Cobertura neutra/ofensiva complementar (${TYPE_META[type].pt}).`;
 
     attackingCandidates.push({
-      id: mvId, name, type, category: cat, power, accuracy, pp, source, tag, reason, score, coversWeaknesses
+      id: mvId, name, enName, type, category: cat, power, accuracy, pp, source, tag, reason, score, coversWeaknesses
     });
   }
 
@@ -573,6 +626,7 @@ export function buildCompetitiveSetup(
     selected.push({
       id: m.id,
       name: m.name,
+      enName: m.enName,
       type: m.type,
       category: m.category,
       power: m.power,
@@ -635,6 +689,7 @@ export function buildCompetitiveSetup(
     alternatives.push({
       id: cand.id,
       name: cand.name,
+      enName: cand.enName,
       type: cand.type,
       category: cand.category,
       power: cand.power,
@@ -760,7 +815,10 @@ export function buildCompetitiveSetup(
   const evParts = statProjections.filter((s) => s.ev > 0).map((s) => `${s.ev} ${s.label}`);
   const evSpreadText = evParts.join(' / ');
 
-  // 11. Damage Optimization Tips
+  // 11. Damage Optimization Tips (using PT-BR Item & Nature names)
+  const translatedItem = translateHeldItem(item.name);
+  const ptNatureName = NATURE_PT[nature.name] || nature.name;
+
   const damageTips: string[] = [];
   const mainStab = selected.find((m) => m.tag === 'STAB');
   if (mainStab) {
@@ -769,7 +827,7 @@ export function buildCompetitiveSetup(
       `Priorize ${mainStab.name} como golpe principal (STAB ${stabMult}; sobe para 2.0× com Tera ${TYPE_META[mainStab.type].pt}).`
     );
   }
-  damageTips.push(`Combine Nature ${nature.name} (+${nature.plus}/-${nature.minus}) com ${item.name} e spread ${evSpreadText} para extrair o teto estatístico.`);
+  damageTips.push(`Combine Nature ${ptNatureName} (${nature.name}, +${nature.plus}/-${nature.minus}) com ${translatedItem.pt} e spread ${evSpreadText} para extrair o teto estatístico.`);
   if (defense.quadWeak.length > 0) {
     damageTips.push(
       `Atenção redobrada à fraqueza 4× contra ${defense.quadWeak.map((t) => TYPE_META[t].pt).join(', ')} — use Tera ${TYPE_META[bestDefTera].pt} ou troque para um aliado resistente.`
@@ -780,16 +838,16 @@ export function buildCompetitiveSetup(
     );
   }
 
-  // 12. Pokémon Showdown Paste Export
+  // 12. Pokémon Showdown Paste Export (kept in standard Showdown English syntax for 1-click import!)
   const sdName = variant.key === 'base' ? pokemon.name : `${pokemon.name}-${variant.label}`;
-  const cleanItem = item.name.split('/')[0].trim();
+  const cleanItemEn = translatedItem.en.split('/')[0].trim();
   const showdownLines = [
-    `${sdName} @ ${cleanItem}`,
-    `Ability: ${chosenAb.name}`,
+    `${sdName} @ ${cleanItemEn}`,
+    `Ability: ${chosenAb.enName}`,
     `Tera Type: ${primaryStabType.charAt(0).toUpperCase() + primaryStabType.slice(1)}`,
     `EVs: ${evSpreadText}`,
     `${nature.name} Nature`,
-    ...selected.map((m) => `- ${m.name}`)
+    ...selected.map((m) => `- ${m.enName || m.name}`)
   ];
 
   return {
@@ -798,14 +856,15 @@ export function buildCompetitiveSetup(
     ability: {
       id: chosenAb.id,
       name: chosenAb.name,
+      enName: chosenAb.enName,
       hidden: chosenAb.hidden,
       desc: chosenAb.desc,
       reason: chosenAb.hidden
         ? 'Habilidade Oculta (Hidden Ability) de maior impacto competitivo para esta build.'
         : 'Melhor sinergia geral com os status e o papel da build.'
     },
-    item,
-    nature: { name: nature.name, plus: nature.plus, minus: nature.minus, summary: nature.summary },
+    item: { name: translatedItem.pt, enName: translatedItem.en, reason: item.reason },
+    nature: { name: ptNatureName, enName: nature.name, plus: nature.plus, minus: nature.minus, summary: nature.summary },
     evSpreadText,
     evs,
     statProjections,

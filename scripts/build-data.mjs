@@ -90,33 +90,59 @@ const textAbilities = parseShowdownTextTs(path.join(SHOWDOWN_DIR, 'text-abilitie
 
 const ptLangPath = path.join(SCRATCH, 'cobblemon-pt_br.json');
 const enLangPath = path.join(SCRATCH, 'cobblemon-en_us.json');
+const mcPtPath = path.join(SCRATCH, 'minecraft-pt_br.json');
 const cobblePt = fs.existsSync(ptLangPath) ? JSON.parse(fs.readFileSync(ptLangPath, 'utf8')) : {};
 const cobbleEn = fs.existsSync(enLangPath) ? JSON.parse(fs.readFileSync(enLangPath, 'utf8')) : {};
+const mcPt = fs.existsSync(mcPtPath) ? JSON.parse(fs.readFileSync(mcPtPath, 'utf8')) : {};
 
-// Build compact moves-db.json & abilities-db.json (prioritizing official Cobblemon PT-BR descriptions!)
-// Move tuple: [name, typeLower, catChar ('P'|'S'|'T'), basePower, accuracy (0=always), pp, priority, shortDesc]
+function lookupPtItemName(raw) {
+  if (!raw) return '';
+  const str = String(raw).replace(/^#/, '');
+  const slug = str.replace(/^[a-z0-9_]+:/, '');
+  if (str.startsWith('minecraft:')) {
+    return mcPt[`item.minecraft.${slug}`] || mcPt[`block.minecraft.${slug}`] || '';
+  }
+  if (str.startsWith('cobblemon:')) {
+    return cobblePt[`item.cobblemon.${slug}`] || cobblePt[`block.cobblemon.${slug}`] || '';
+  }
+  return (
+    cobblePt[`item.cobblemon.${slug}`] ||
+    cobblePt[`block.cobblemon.${slug}`] ||
+    mcPt[`item.minecraft.${slug}`] ||
+    mcPt[`block.minecraft.${slug}`] ||
+    ''
+  );
+}
+
+// Build compact moves-db.json & abilities-db.json (official Cobblemon PT-BR names & descriptions + EN alias for Showdown/search!)
+// Move tuple: [ptName, typeLower, catChar ('P'|'S'|'T'), basePower, accuracy (0=always), pp, priority, shortDescPt, enName]
 const movesDb = {};
 for (const [id, mv] of Object.entries(sdMoves)) {
   const cat = mv.category === 'Physical' ? 'P' : mv.category === 'Special' ? 'S' : 'T';
   const acc = mv.accuracy === true ? 0 : Number(mv.accuracy || 0);
+  const enName = mv.name || titleCase(id);
+  const ptName = cobblePt[`cobblemon.move.${id}`] || enName;
   const desc = cobblePt[`cobblemon.move.${id}.desc`] || textMoves[id]?.shortDesc || mv.shortDesc || '';
   movesDb[id] = [
-    mv.name || titleCase(id),
+    ptName,
     (mv.type || 'normal').toLowerCase(),
     cat,
     Number(mv.basePower || 0),
     acc,
     Number(mv.pp || 0),
     Number(mv.priority || 0),
-    desc
+    desc,
+    enName
   ];
 }
 
-// Ability tuple: [name, shortDesc, rating]
+// Ability tuple: [ptName, shortDescPt, rating, enName]
 const abilitiesDb = {};
 for (const [id, ab] of Object.entries(sdAbilities)) {
+  const enName = ab.name || titleCase(id);
+  const ptName = cobblePt[`cobblemon.ability.${id}`] || enName;
   const desc = cobblePt[`cobblemon.ability.${id}.desc`] || textAbilities[id]?.shortDesc || '';
-  abilitiesDb[id] = [ab.name || titleCase(id), desc, Number(ab.rating || 2)];
+  abilitiesDb[id] = [ptName, desc, Number(ab.rating || 2), enName];
 }
 
 // ---------------------------------------------------------------------------
@@ -454,6 +480,14 @@ const POS_LABELS = {
 
 function formatItemId(raw) {
   if (!raw) return '';
+  const pt = lookupPtItemName(raw);
+  if (pt) return pt;
+  const cleaned = String(raw).replace(/^(cobblemon|minecraft|mega_showdown):/, '').replace(/^#/, '');
+  return titleCase(cleaned);
+}
+
+function formatEnglishItemId(raw) {
+  if (!raw) return '';
   const cleaned = String(raw).replace(/^(cobblemon|minecraft|mega_showdown):/, '').replace(/^#/, '');
   return titleCase(cleaned);
 }
@@ -609,9 +643,9 @@ function formatEvolutionCondition(evo) {
     parts.push(`Usar ${formatItemId(evo.requiredContext)}`);
   } else if (variant === 'trade') {
     if (evo.requiredContext) {
-      parts.push(`Troca por ${titleCase(evo.requiredContext)} (ou Linking Cord)`);
+      parts.push(`Troca por ${titleCase(evo.requiredContext)} (ou Cordão de Ligação)`);
     } else {
-      parts.push('Troca ou Linking Cord');
+      parts.push('Troca ou Cordão de Ligação');
     }
   }
 
@@ -1189,15 +1223,12 @@ for (let num = 1; num <= 1025; num++) {
       .map((d) => {
         const rawId = String(d.item);
         const mod = rawId.startsWith('minecraft:') ? 'minecraft' : rawId.startsWith('cobblemon:') ? 'cobblemon' : 'mod';
-        const cleanSlug = rawId.replace(/^[a-z0-9_]+:/, '');
-        const ptItem =
-          cobblePt[`item.cobblemon.${cleanSlug}`] ||
-          cobblePt[`block.cobblemon.${cleanSlug}`] ||
-          '';
+        const ptItem = lookupPtItemName(rawId);
+        const enItem = formatEnglishItemId(rawId);
         return {
           itemId: rawId,
-          item: formatItemId(rawId),
-          ptName: ptItem || undefined,
+          item: enItem,
+          ptName: ptItem || enItem,
           mod,
           qty: d.quantityRange ? String(d.quantityRange) : '1',
           chance: d.percentage ? `${d.percentage}%` : '100%'

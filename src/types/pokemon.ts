@@ -224,11 +224,12 @@ export type MoveTuple = [
   accuracy: number,
   pp: number,
   priority: number,
-  shortDesc: string
+  shortDesc: string,
+  enName?: string
 ];
 
 // Tuple format from abilities-db.json
-export type AbilityTuple = [name: string, shortDesc: string, rating: number];
+export type AbilityTuple = [name: string, shortDesc: string, rating: number, enName?: string];
 
 export type MovesDatabase = Record<string, MoveTuple>;
 export type AbilitiesDatabase = Record<string, AbilityTuple>;

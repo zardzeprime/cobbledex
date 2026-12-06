@@ -99,7 +99,7 @@ export function MinecraftDropsGrid({ drops, dropsAmount, onSearchDrop }: Minecra
                 type="button"
                 className="mc-drop-slot"
                 style={{ textAlign: 'left' }}
-                onClick={() => onSearchDrop(d.item)}
+                onClick={() => onSearchDrop(displayName)}
                 title={`Buscar todos os Pokémon que dropam ${displayName}`}
               >
                 {inner}

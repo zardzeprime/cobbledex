@@ -709,7 +709,7 @@ export function App() {
               ref={searchInputRef}
               type="search"
               className="search-input"
-              placeholder="Nome, #ID, tipo, bioma ou drop (ex: blaze powder, nether)..."
+              placeholder="Nome, #ID, tipo, bioma ou drop (ex: pó de blaze, nether)..."
               value={query}
               onFocus={() => setSearchFocused(true)}
               onChange={(e) => setQuery(e.target.value)}

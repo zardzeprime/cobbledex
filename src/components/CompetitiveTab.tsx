@@ -93,6 +93,9 @@ export function CompetitiveTab({
             <span className="comp-kpi-val" style={{ color: 'var(--accent)' }}>
               {build.item.name}
             </span>
+            {build.item.enName && build.item.enName !== build.item.name && (
+              <span style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>{build.item.enName}</span>
+            )}
             <span className="comp-kpi-desc">{build.item.reason}</span>
           </div>
 
@@ -103,13 +106,17 @@ export function CompetitiveTab({
             <span className="comp-kpi-val" style={{ color: 'var(--accent-2)' }}>
               {build.ability.name}
             </span>
+            {build.ability.enName && build.ability.enName !== build.ability.name && (
+              <span style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>{build.ability.enName}</span>
+            )}
             <span className="comp-kpi-desc">{build.ability.desc}</span>
           </div>
 
           <div className="comp-kpi">
             <span className="comp-kpi-label">Nature Ideal</span>
             <span className="comp-kpi-val">
-              {build.nature.name}{' '}
+              {build.nature.name}
+              {build.nature.enName && build.nature.enName !== build.nature.name ? ` (${build.nature.enName})` : ''}{' '}
               <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--accent)' }}>
                 (+{build.nature.plus} / -{build.nature.minus})
               </span>
@@ -145,9 +152,14 @@ export function CompetitiveTab({
             return (
               <div key={m.id} className="comp-move-card">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                  <span style={{ fontWeight: 800, fontSize: '0.92rem', display: 'inline-flex', alignItems: 'center' }}>
+                  <span style={{ fontWeight: 800, fontSize: '0.92rem', display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap' }}>
                     <span className="move-slot-num">0{idx + 1}</span>
-                    {m.name}
+                    <span>{m.name}</span>
+                    {m.enName && m.enName.toLowerCase() !== m.name.toLowerCase() && (
+                      <span style={{ fontSize: '0.7rem', fontWeight: 500, color: 'var(--text-dim)', marginLeft: 5 }}>
+                        ({m.enName})
+                      </span>
+                    )}
                   </span>
                   <span
                     style={{
