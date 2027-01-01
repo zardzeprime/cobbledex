@@ -15,6 +15,12 @@ const R = {
   storedPt: rx(`^Seu time est(?:á|ava) cheio! ${NAME} foi (?:adicionado|enviado)`),
   echo: rx(`^✔ Você capturou seu Eco: ${NAME}\\.`),
   xp: /^\+ [\d.,]+ XP \((Captura|Derrota|Evolução)\)/,
+  fled: /^The battle was fled\.$/,
+  lost: /^✕ Você foi derrotado\./,
+  raid: /^✔ Vitória! A raid foi concluída/,
+  won: /^\\nCAIXA ABERTA! • Recompensa\\nVocê ganhou: (\d+)x ([^\\]{2,40})\\n$/,
+  found: /^✔ Você encontrou (\d+)x (.{2,40}) em uma Poké Bola\.$/,
+  bought: /^Compra realizada! Você comprou (?:(\d+)x )?(.{2,40}) por \$[\d.,]+\.?$/,
   cup: /^✔ (\w{2,16}) derrotou (\w{2,16}) •/,
   mine: rx(`^(?:\\\\n|\\s)*★ O ${NAME} é seu!`),
   alert: rx(`^\\\\n(ULTRA BEAST|LENDÁRIO|MÍTICO|PARADOXO) • ${NAME}\\\\nApareceu perto de (\\w{2,16})`)
@@ -46,6 +52,10 @@ function createParser(emit) {
       else { emit({ type: 'capture', name: fresh(now, 15_000) ? last.name : undefined, combo }); last = null; waiting = null; }
       return;
     }
+    if (R.fled.test(t)) { emit({ type: 'fled' }); return; }
+    if (R.lost.test(t)) { emit({ type: 'lost' }); return; }
+    if (R.raid.test(t)) { emit({ type: 'raid' }); return; }
+    for (const how of ['won', 'found', 'bought']) if ((m = t.match(R[how]))) { emit({ type: 'item', how, n: Number(m[1]) || 1, name: m[2].trim() }); return; }
     if ((m = t.match(R.cup))) {
       const [w, l] = [m[1], m[2]].map((x) => !!me && x.toLowerCase() === me.toLowerCase());
       if (w || l) emit({ type: 'match', won: w });
@@ -75,7 +85,7 @@ function newest(files) {
 
 const MAX = 512 * 1024;
 /** Segue o registro do jogo aberto. Devolve a função que para. */
-function watch(emit, { files = candidates, every = 1500 } = {}) {
+function watch(emit, { files = candidates, every = 500 } = {}) {
   let file = '', pos = 0, rest = Buffer.alloc(0), grew = 0, looked = 0, alive = 0, timer = null, stopped = false;
   let parser = createParser(emit);
   const open = (f) => {

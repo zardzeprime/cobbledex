@@ -1,6 +1,7 @@
 // Leitura de texto da tela. Sem dependência do Electron, para poder testar em Node puro.
 const path = require('node:path');
-const { findScene, findParty, typesOf, colors, battleColors } = require('./scene.cjs');
+const { findScene, findParty, typesOf, colors, battleColors, portraitAt, face } = require('./scene.cjs');
+const plates = require('./plates.cjs');
 
 const IDLE_MS = 45_000; // sem uso, o motor sai da memória
 let worker = null;
@@ -429,7 +430,7 @@ const hasBattle = (words) => words.some((w) => /^[nl][vyu]/i.test(w.text));
  */
 function read(img, opts) { return readAll(img, opts).then((r) => r.words); }
 /** Como `read`, mas diz também em que tela o jogo está e o que há nela. */
-function readAll(img, { auto = false, generic = false, aim = false } = {}) {
+function readAll(img, { auto = false, generic = false, aim = false, bars } = {}) {
   const job = queue.then(async () => {
     clearTimeout(idle);
     const scale = Math.max(1, Math.min(3, 2160 / img.height));
@@ -442,6 +443,18 @@ function readAll(img, { auto = false, generic = false, aim = false } = {}) {
         return { words: hasBattle(w) ? w : w.concat(await readRegion(img, FULL, k, 5000, true, true)), scene: null };
       }
       if (aim) { const words = await readAim(img); return { words, scene: words.length ? { kind: 'wild' } : null }; }
+      // barra de vida à vista: é batalha, e já se sabe onde está cada nome
+      const on = bars === undefined ? plates.find(img) : bars;
+      if (on?.foe) {
+        const near = async (b, side, base) => {
+          const w = await readRegion(img, plates.nameRegion(img, b), scale, base);
+          return hasBattle(w) ? w : w.concat(await readRegion(img, side, scale, base + 500));
+        };
+        const words = (await near(on.foe, FOE, 0)).concat(on.ally ? await near(on.ally, ALLY, 1000) : []);
+        const see = (b) => { if (!b) return [null, null]; const q = plates.faceBox(b); return [colors(img, q.x, q.y, q.size, 'under'), face(img, q)]; };
+        const [foe, foeFace] = see(on.foe), [ally, allyFace] = see(on.ally);
+        return { words, scene: { kind: 'battle', foe, ally, foeFace, allyFace, hp: { foe: on.foe.hp, mine: on.ally?.hp ?? null } } };
+      }
       const panel = findScene(img);
       if (panel) return { words: [], scene: await readPanel(img, panel) };
       let words = await readRegion(img, FOE, scale, 0);
@@ -455,7 +468,8 @@ function readAll(img, { auto = false, generic = false, aim = false } = {}) {
       if (lvs.some((w) => w.x > 0.5) || (lvs.length && !side)) {
         const first = (foe) => lvs.filter((w) => (w.x > 0.5) === foe).sort((a, b) => a.y - b.y)[0];
         const [f, a] = [first(true), first(false)];
-        return { words, scene: { kind: 'battle', foe: (f && battleColors(img, f, true)) || null, ally: (a && battleColors(img, a, false)) || null } };
+        const look = (w, foe) => { const q = w && portraitAt(img, w, foe); return (q && face(img, q)) || null; };
+        return { words, scene: { kind: 'battle', foeFace: look(f, true), allyFace: look(a, false), foe: (f && battleColors(img, f, true)) || null, ally: (a && battleColors(img, a, false)) || null } };
       }
       // fora de batalha: o nome de um selvagem pode estar na tela, e o seu time fica na lateral
       const aimed = await readAim(img);

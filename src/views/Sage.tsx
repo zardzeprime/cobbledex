@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { duel } from '../brain/battle';
-import { COMMON, Sage, emptyJournal, type Ally, type Mine, type GameEvent, type Journal, type Moment } from '../brain/sage';
+import { HELD_ITEMS_CATALOG } from '../data/itemsCatalog';
+import { COMMON, Sage, emptyJournal, itemUse, type Ally, type Mine, type GameEvent, type Journal, type Moment } from '../brain/sage';
 import { potentialOf } from '../brain/potential';
 import { findCounters, memberFor, type Pick } from '../brain/team';
-import { toId, variantOf } from '../brain/builds';
+import { learnset, toId, variantOf } from '../brain/builds';
 import type { Reading } from '../brain/reading';
 import { loadPokemonDetail } from '../data/dataStore';
 import { desktop, load, moveName, save, useApp, type DesktopConfig, type VoiceStatus } from '../lib';
@@ -48,6 +49,8 @@ desktop?.onVoice?.((p) => {
   if (p.fail && plan) { windowsVoice(plan.text, plan.c, true); return; }
   if (p.url) { parts.push(p.url); if (!playing) play(); }
 });
+/** Ainda está falando (ou preparando a fala)? */
+const talking = () => playing || open || !!window.speechSynthesis?.speaking || !!window.speechSynthesis?.pending;
 export function hush() {
   turn++;
   parts = [];
@@ -86,6 +89,19 @@ function windowsVoice(text: string, c: Pick2, now: boolean) {
 }
 type Pick2 = { sageVoice: boolean; sageVoiceName: string; sageVolume: number };
 
+/** Para que serve o item, e para quem do time. */
+async function aboutItem(name: string, a: ReturnType<typeof useApp>): Promise<string | undefined> {
+  const tm = name.match(/^TM - (.+)$/), id = toId(tm ? tm[1] : name);
+  if (tm) {
+    if (!a.db.moves[id]) return undefined;
+    const can: string[] = [];
+    for (const s of a.team.slots) { const p = s && (await loadPokemonDetail(s.pokemonId)); if (p && learnset(variantOf(p, s.variantKey)).has(id)) can.push(p.name); }
+    return can.length ? `Do seu time, ${can.length > 1 ? `${can.slice(0, -1).join(', ')} e ${can[can.length - 1]} podem` : `${can[0]} pode`} aprender.` : 'Ninguém do time salvo aprende esse golpe.';
+  }
+  const held = HELD_ITEMS_CATALOG.find((i) => i.id === id || toId(i.enName) === id);
+  return itemUse(name) || held?.effectPt.match(/^.*?[a-zà-ú)%×][.!](?=\s|$)/i)?.[0] || held?.effectPt;
+}
+
 /** O Sábio, dentro do painel. Devolve a legenda da última fala. */
 export function useSage(reading: Reading | null, cfg: DesktopConfig | null): string {
   const app = useApp();
@@ -98,13 +114,26 @@ export function useSage(reading: Reading | null, cfg: DesktopConfig | null): str
   /** seus Pokémon que já apareceram nesta luta */
   const seen = useRef(new Map<number, Pick>());
 
+  /** assunto da última fala, e a luta a que ela pertence: o que ficou para trás não é dito */
+  const topic = useRef(''), round = useRef(0);
+  /** A luta mudou: cala o que já não serve. Devolve true se cortou uma fala no meio. */
+  const stale = useCallback(() => {
+    round.current++;
+    const mid = topic.current === 'battle' && talking();
+    if (mid) hush();
+    topic.current = '';
+    return mid;
+  }, []);
+
   const tell = useCallback((m: Moment) => {
     const c = now.current.cfg;
     if (!c?.sage) return;
     const line = sage.say(m, c.sageTalk);
     if (!line) return;
     setText(line);
-    speak(line, c, m.t !== 'idle' && m.t !== 'defeat' && m.t !== 'stored');
+    const now2 = !['idle', 'defeat', 'stored', 'item', 'fled'].includes(m.t);
+    if (now2 || !talking()) topic.current = m.t === 'low' ? 'battle' : m.t;
+    speak(line, c, now2);
   }, [sage]);
 
   useEffect(() => {
@@ -124,6 +153,7 @@ export function useSage(reading: Reading | null, cfg: DesktopConfig | null): str
     if (me) seen.current.set(me.id, { pokemonId: me.id, form: me.form });
     const news = battle ? sage.field(String(m.id), me ? String(me.id) : '') : sage.newWild(`${m.id}:${m.level || ''}`) ? 'new' : null;
     if (!news) return;
+    const mine0 = round.current, again = battle && news === 'new' && sage.again(String(m.id), me ? String(me.id) : '');
     void (async () => {
       const detail = await loadPokemonDetail(m.id);
       if (!detail) return;
@@ -141,7 +171,8 @@ export function useSage(reading: Reading | null, cfg: DesktopConfig | null): str
           const c = d.score < 55 && bench.length ? (await findCounters(foe.fighter, bench, a.db, { limit: 1, level, levelCap: a.levelCap }))[0] : undefined;
           if (c && c.score >= Math.max(55, d.score + 12)) ally = { name: c.name, move: c.move && moveName(a.db, c.move, a.settings.lang), min: c.min, sure };
         }
-        tell({ t: 'battle', p, name, types: v.types, level: m.level, mine, ally, news: news === 'new' ? undefined : news });
+        if (round.current !== mine0) return; // acabou enquanto eu pensava
+        tell({ t: 'battle', again, p, name, types: v.types, level: m.level, mine, ally, news: news === 'new' ? undefined : news });
         return;
       }
       const pot = await potentialOf(detail, m.form, a.dex, a.db, a.levelCap);
@@ -159,18 +190,23 @@ export function useSage(reading: Reading | null, cfg: DesktopConfig | null): str
     const p = 'name' in e && e.name ? byName.get(toId(e.name)) : undefined;
     const j: Journal = { ...emptyJournal(new Date().toISOString().slice(0, 10)), ...load<Partial<Journal>>('sage', {}) };
     const count = sage.note(e, j, p);
-    if (e.type === 'capture' || e.type === 'defeat') { save('sage', j); sage.battleOver(); }
-    if (e.type === 'battle-end' || e.type === 'match') { sage.battleOver(); seen.current.clear(); }
+    if (e.type === 'hp') { const who = sage.hp(e.foe, e.mine); if (who) tell({ t: 'low', who }); return; }
+    const over = e.type === 'battle-end' || e.type === 'match' || e.type === 'fled' || e.type === 'lost';
+    const cut = over || e.type === 'down' || e.type === 'capture' || e.type === 'defeat' ? stale() : false;
+    if (e.type === 'capture' || e.type === 'defeat') { save('sage', j); sage.battleOver(false); }
+    if (over) { sage.battleOver(e.type === 'battle-end'); seen.current.clear(); }
     void (async () => {
       if (e.type === 'capture') tell({ t: 'capture', p, detail: p && (await loadPokemonDetail(p.id)), combo: e.combo || 0, count, total: j.total });
       else if (e.type === 'stored') tell({ t: 'stored', name: e.name });
-      else if (e.type === 'defeat') tell({ t: 'defeat', streak: sage.streak });
+      else if (e.type === 'defeat') tell({ t: 'defeat', streak: sage.streak, cut });
+      else if (e.type === 'fled' || e.type === 'lost' || e.type === 'raid') tell({ t: e.type });
+      else if (e.type === 'item') tell({ t: 'item', how: e.how, n: e.n, name: e.name.replace(/^TM - /, 'TM '), info: await aboutItem(e.name, a) });
       else if (e.type === 'match') tell({ t: 'match', won: e.won });
       else if (e.type === 'evolve') tell({ t: 'evolve' });
       else if (e.type === 'alert') tell({ t: 'alert', kind: e.kind, name: e.name, p, mine: e.mine });
       else if (e.type === 'playing') { const q = a.dex[Math.floor(Math.random() * a.dex.length)]; tell({ t: 'idle', p: q, detail: await loadPokemonDetail(q.id) }); }
     })().catch((x) => console.error(x));
-  }), [byName, sage, tell]);
+  }), [byName, sage, stale, tell]);
 
   // relatório pelo atalho
   useEffect(() => desktop?.onCommand((c) => {

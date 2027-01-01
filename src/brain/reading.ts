@@ -2,6 +2,7 @@ import type { ActiveVariant, DexIndexItem, PokemonDetail, PokemonType } from '..
 import { getTypeLabel } from '../data/typesChart';
 import { NATURES, getBuilds, learnset, variantOf, type BrainDb, type Build } from './builds';
 import { buildVariantsList } from '../utils/variantHelpers';
+import { byNick, learnFace, learnNick, whoseFace, type Known } from './known';
 import { matchName, type NameIndex, type OcrWord, type Spotted } from './screen';
 
 /*
@@ -12,7 +13,7 @@ import { matchName, type NameIndex, type OcrWord, type Spotted } from './screen'
 
 /** O que desktop/ocr.cjs devolve sobre a tela. */
 export type RawScene =
-  | { kind: 'battle'; foe: number[] | null; ally: number[] | null }
+  | { kind: 'battle'; foe: number[] | null; ally: number[] | null; foeFace?: string | null; allyFace?: string | null; /** vida de 0 a 1, lida da barra */ hp?: { foe: number | null; mine: number | null } }
   | { kind: 'pc' | 'summary'; name: string; species: string; level: number | null; nature: string; ability: string; moves: string[]; types: PokemonType[]; colors: number[] | null }
   | { kind: 'wild' }
   | { kind: 'party'; party: { name: string; level: number | null }[] };
@@ -119,7 +120,7 @@ function details(p: PokemonDetail, form: string, raw: { nature?: string; ability
   };
 }
 
-interface Ctx { dex: DexIndexItem[]; db: BrainDb; idx: NameIndex; load: (id: number) => Promise<PokemonDetail | null>; palettes?: FormColors; level?: (id: number) => number | undefined }
+interface Ctx { dex: DexIndexItem[]; db: BrainDb; idx: NameIndex; load: (id: number) => Promise<PokemonDetail | null>; palettes?: FormColors; /** retratos e apelidos já vistos; a leitura também ensina */ known?: Known; /** avisa que `known` mudou */ learned?: () => void; level?: (id: number) => number | undefined }
 
 /** Nome do tipo escrito na tela (resumo do Switch, DS etc.). */
 function typesIn(words: OcrWord[]): PokemonType[] {
@@ -129,6 +130,7 @@ function typesIn(words: OcrWord[]): PokemonType[] {
 }
 const PANEL = /^(nature|natureza|ability|habilidade|abilities|summary|resumo|sumario|box|caixa|pokedex|dexno|species|especie|itemseg|helditem|evs|ivs|moves|movimentos|trainermemo|boxes)$/;
 
+const LV = /^[nl][vyu]/i;
 /** Junta tudo: a cena lida pelo app de PC e os nomes achados no texto. */
 export async function understand(scene: RawScene | null | undefined, words: OcrWord[], spotted: Spotted[], c: Ctx): Promise<Reading> {
   const mons: ReadMon[] = [];
@@ -142,7 +144,12 @@ export async function understand(scene: RawScene | null | undefined, words: OcrW
   if (scene?.kind === 'pc' || scene?.kind === 'summary') {
     const named = [scene.species, scene.name].map((t) => { const s = splitForm(t); const m = matchName(s.name, c.idx); return m && { ...m, form: s.form }; }).find(Boolean);
     const ev: Evidence = { types: scene.types, ability: scene.ability, colors: scene.colors, resting: true };
-    if (named) await add(named.p.id, scene.level, 'mine', { ...ev, form: named.form }, scene);
+    if (named) {
+      await add(named.p.id, scene.level, 'mine', { ...ev, form: named.form }, scene);
+      // o PC mostra a espécie e o apelido juntos: na batalha só aparece o apelido
+      const m = mons[0];
+      if (c.known && m && scene.name && matchName(splitForm(scene.name).name, c.idx)?.p.id !== m.id && learnNick(scene.name, { id: m.id, form: m.form }, c.known)) c.learned?.();
+    }
     else if (scene.types.length) {
       // com apelido não há nome para ler: sobram tipo, habilidade e golpes
       const ability = closest(scene.ability, abilityNames(Object.keys(c.db.abilities), c.db));
@@ -164,21 +171,40 @@ export async function understand(scene: RawScene | null | undefined, words: OcrW
     // um selvagem com nome e nível à vista interessa mais que o time na lateral
     const wild = spotted.find((s) => s.level && s.x > 0.2);
     if (!wild) {
-      for (const s of scene.party) { const q = splitForm(s.name), m = matchName(q.name, c.idx); if (m) await add(m.p.id, s.level, 'mine', { form: q.form, resting: true }); }
+      for (const s of scene.party) { const q = splitForm(s.name), m = matchName(q.name, c.idx), nick = c.known && byNick(s.name, c.known); if (nick) await add(nick.id, s.level, 'mine', { form: nick.form, resting: true }); else if (m) await add(m.p.id, s.level, 'mine', { form: q.form, resting: true }); }
       if (mons.length) return { kind: 'party', mons };
     }
+  }
+
+  if (scene?.kind === 'battle') {
+    for (const side of ['foe', 'mine'] as const) {
+      const foe = side === 'foe', here = (x: number) => (foe ? x > 0.6 : x < 0.4), k = c.known;
+      const s = spotted.find((q) => here(q.x)), colors = foe ? scene.foe : scene.ally, face = foe ? scene.foeFace : scene.allyFace;
+      const lv = words.filter((w) => here(w.x) && LV.test(w.text)).sort((a, b) => a.y - b.y)[0];
+      const row = s || lv, near = row ? words.filter((w) => here(w.x) && Math.abs(w.y - row.y) < 0.03) : [], text = near.map((w) => w.text).join(' ');
+      const level = s?.level ?? (lv && Number(lv.text.replace(/\D/g, ''))) ?? null;
+      const exact = s && plain(text).includes(plain(s.name));
+      const nick = k && !foe ? [...near.filter((w) => !LV.test(w.text)).map((w) => w.text), near.filter((w) => !LV.test(w.text)).map((w) => w.text).join('')].map((t) => byNick(t, k)).find(Boolean) : undefined;
+      const seen = k && !exact && !nick ? whoseFace(face, k) : undefined, known = nick || seen;
+      if (known) {
+        await add(known.id, level && level <= 100 ? level : null, side, { form: known.form === 'base' ? undefined : known.form, colors });
+        const m = mons[mons.length - 1];
+        if (m?.side === side) { if (m.forms.some((f) => f.id === known.form)) { m.form = known.form; m.sure = true; } m.why = nick ? 'pelo apelido' : 'pelo retrato'; }
+      } else if (s) {
+        await add(s.id, s.level, side, { form: splitForm(text).form, colors });
+        const m = mons[mons.length - 1];
+        if (k && exact && m?.side === side && m.sure && learnFace(face, { id: m.id, form: m.form }, k)) c.learned?.();
+      }
+    }
+    return { kind: 'battle', mons };
   }
 
   const text = words.map((w) => w.text).join(' ');
   const panel = !scene && new Set(words.map((w) => plain(w.text)).filter((w) => PANEL.test(w))).size >= 2;
   for (const s of spotted.slice(0, 6)) {
-    // na batalha do Cobblemon a pessoa fica sempre à esquerda e o adversário à direita, mesmo sem nível legível
-    const fight = scene?.kind === 'battle';
-    if (fight && s.x >= 0.4 && s.x <= 0.6) continue;
-    const foe = panel ? false : fight ? s.x > 0.6 : s.side !== 'ally';
+    const foe = panel ? false : s.side !== 'ally';
     const near = words.filter((w) => Math.abs(w.y - s.y) < 0.03).map((w) => w.text).join(' ');
-    const colors = scene?.kind === 'battle' ? (foe ? scene.foe : scene.ally) : null;
-    const ev: Evidence = { form: splitForm(near).form, colors, resting: panel, types: panel ? typesIn(words) : undefined };
+    const ev: Evidence = { form: splitForm(near).form, resting: panel, types: panel ? typesIn(words) : undefined };
     await add(s.id, s.level, foe ? 'foe' : 'mine', ev);
     if (panel && mons.length) {
       // resumo de outro jogo: procura a natureza e a habilidade em qualquer lugar do texto
@@ -190,7 +216,7 @@ export async function understand(scene: RawScene | null | undefined, words: OcrW
       break;
     }
   }
-  const battle = scene?.kind === 'battle' || (!panel && spotted.filter((s) => s.level).length >= 2) || /\b(fight|lutar|bag|bolsa|run|fugir)\b/i.test(text);
+  const battle = (!panel && spotted.filter((s) => s.level).length >= 2) || /\b(fight|lutar|bag|bolsa|run|fugir)\b/i.test(text);
   return { kind: panel && mons.length ? 'box' : battle ? 'battle' : 'other', mons };
 }
 

@@ -10,12 +10,16 @@ import { findCounters, memberFor, prefilterVs, type Counter, type Pick } from '.
 import type { Fighter } from '../brain/battle';
 import { computeDefenseMatchups } from '../data/typesChart';
 import { isCobblemon } from '../data/game';
-import { useApp, type ScanResult } from '../lib';
+import { load, save, useApp, type ScanResult } from '../lib';
+import { emptyKnown, type Known } from '../brain/known';
 import { Sprite, TypeChip } from '../ui';
 import { BALLS, catchChance } from './Catch';
 import { CounterList } from './Blocks';
 
 let palettes: Promise<FormColors> | null = null;
+let known: Known | null = null;
+/** Retratos e apelidos que este PC já viu. */
+const getKnown = () => (known ??= { ...emptyKnown(), ...load<Partial<Known>>('known', {}) });
 const loadPalettes = () => (palettes ??= fetch('/data/form-colors.json').then((r) => (r.ok ? (r.json() as Promise<FormColors>) : {})).catch(() => ({})));
 
 /** Leitura da tela já entendida. null enquanto não há leitura; as formas escolhidas à mão valem até a próxima. */
@@ -30,7 +34,7 @@ export function useReading(scan: ScanResult | null) {
     if (!scan) { setR(null); return; }
     let on = true;
     void (async () => {
-      const out = await understand(scan.scene, scan.words, spotPokemon(scan.words, idx, isCobblemon), { dex, db, idx, load: loadPokemonDetail, palettes: isCobblemon ? await loadPalettes() : undefined });
+      const out = await understand(scan.scene, scan.words, spotPokemon(scan.words, idx, isCobblemon), { dex, db, idx, load: loadPokemonDetail, palettes: isCobblemon ? await loadPalettes() : undefined, known: isCobblemon ? getKnown() : undefined, learned: () => save('known', known) });
       if (!on) return;
       // em dúvida sobre um Pokémon da pessoa, vale a forma que ela já guardou
       for (const m of out.mons) {

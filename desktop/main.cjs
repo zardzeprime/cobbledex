@@ -1,12 +1,13 @@
 // CobbleDex para PC: janela principal, painel por cima do jogo, atalhos globais e leitura da tela.
 // Só lê a imagem da tela e, com o Sábio ligado, o registro do jogo. Não abre, altera nem conversa com o Minecraft.
-const { app, BrowserWindow, Menu, Tray, desktopCapturer, globalShortcut, ipcMain, nativeImage, net, protocol, screen, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, desktopCapturer, globalShortcut, ipcMain, nativeImage, net, protocol, screen, shell } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const ocr = require('./ocr.cjs');
 const update = require('./update.cjs');
+const plates = require('./plates.cjs');
 const gamelog = require('./gamelog.cjs');
 const voice = require('./voice.cjs');
 
@@ -143,17 +144,18 @@ function toBitmap({ image, display }) {
 }
 
 let scanning = null;
-function scan(auto = false) {
+/** `seen`: imagem que já foi capturada, para não capturar duas vezes. */
+function scan(auto = false, seen = null) {
   return (scanning ??= (async () => {
     const t = Date.now();
     if (!auto) broadcast('status', 'lendo');
     try {
-      const shot = await capture();
+      const shot = seen?.shot || await capture();
       if (!shot) throw new Error('sem-captura');
       if (config.record && !auto) keepShot(shot.image);
       const { width } = shot.image.getSize();
       const shrink = width / (shot.display.size.width * shot.display.scaleFactor);
-      const { words, scene } = await ocr.readAll({ ...toBitmap(shot), shrink }, { auto, generic: config.generic });
+      const { words, scene } = await ocr.readAll(seen?.img || { ...toBitmap(shot), shrink }, { auto, generic: config.generic, bars: seen?.bars });
       const result = { words, scene, ms: Date.now() - t, at: Date.now(), auto };
       if (!auto || words.length || scene) { lastScan = result; broadcast('scan', result); }
       return result;
@@ -190,7 +192,7 @@ function setField(on) {
 /** Lê só o nome que está na mira. */
 async function look(shot, still) {
   const t = Date.now();
-  const { words, scene } = await ocr.readAll(toBitmap(shot), { aim: true });
+  const { words, scene } = await ocr.readAll(shot.img || toBitmap(shot), { aim: true });
   const key = words.map((w) => w.text).join(' ');
   // olhou para o lado: mantém o último na tela
   // sem nome legível, só vale se repetir: pode ser um quadro em movimento
@@ -209,7 +211,7 @@ async function fieldLoop() {
 }
 
 /* ---------- modo automático ---------- */
-let timer = null, lastTiny = null, misses = 0, turn = 0, stopLog = null, fighting = false;
+let timer = null, lastTiny = null, misses = 0, turn = 0, stopLog = null;
 /** Miniatura do canto onde fica a placa do adversário. */
 function tiny(image) {
   const { width, height } = image.getSize();
@@ -224,29 +226,83 @@ function schedule() {
   misses = 0;
   if (!config.auto && !config.sage) return;
   const loop = async () => {
+    const t0 = Date.now();
+    let rest = config.autoSeconds * 1000;
     try {
-      // o Sábio também repara em quem está na mira, e para isso precisa da tela inteira
-      const aim = config.sage && !config.generic && !field;
-      const shot = await capture(aim ? undefined : 480);
-      const t = shot && tiny(shot.image);
-      // andando, o canto da tela muda o tempo todo: sem batalha à vista, a leitura cara fica mais rara
-      const due = !aim || turn++ % (1 + Math.min(3, Math.floor(misses / 4))) === 0;
-      if (shot && aim && !scanning) await look(shot, () => config.sage);
-      if (t && due && changed(lastTiny, t)) {
-        lastTiny = t;
-        const r = await scan(true);
-        misses = r.words.length || r.scene ? 0 : misses + 1;
-        if (r.scene?.kind === 'battle') fighting = true;
-        // duas leituras seguidas sem as placas: a batalha acabou
-        else if (fighting && misses > 1) { fighting = false; broadcast('game', { type: 'battle-end' }); }
-        if ((r.words.length || r.scene) && !overlay?.isVisible()) showOverlay();
+      if (config.sage && !config.generic) rest = await follow();
+      else {
+        const shot = await capture(480), t = shot && tiny(shot.image);
+        if (t && changed(lastTiny, t)) {
+          lastTiny = t;
+          const r = await scan(true);
+          misses = r.words.length || r.scene ? 0 : misses + 1;
+          if ((r.words.length || r.scene) && !overlay?.isVisible()) showOverlay();
+        }
+        // fora de batalha vai espaçando as leituras, até 4× o intervalo
+        rest *= (config.generic ? 2 : 1) * (1 + Math.min(3, misses / 4));
       }
     } catch (e) { console.error(e); }
-    // fora de batalha vai espaçando as leituras, até 4× o intervalo
-    if (config.sage && !config.generic) timer = setTimeout(loop, config.autoSeconds * 1000);
-    else if (config.auto || config.sage) timer = setTimeout(loop, config.autoSeconds * (config.generic ? 2000 : 1000) * (1 + Math.min(3, misses / 4)));
+    // descansa pelo menos o dobro do que a olhada custou
+    if (config.auto || config.sage) timer = setTimeout(loop, Math.max(rest, (Date.now() - t0) * 2));
   };
   timer = setTimeout(loop, 500);
+}
+
+/* O Sábio acompanha a luta de perto: olha a tela quase a cada segundo, mas só lê texto quando um nome muda. */
+const watcher = plates.createWatcher();
+let fight = null;
+const FIGHT = 900, WORLD = 1500, SURE = 400;
+function endFight() {
+  fight = null;
+  lastTiny = null;
+  watcher.forget();
+  broadcast('game', { type: 'battle-end' });
+}
+/** Uma olhada na tela. Devolve em quanto tempo olhar de novo. */
+async function follow() {
+  const shot = scanning ? null : await capture();
+  if (!shot) return fight ? FIGHT : WORLD;
+  const img = { ...toBitmap(shot), shrink: shot.image.getSize().width / (shot.display.size.width * shot.display.scaleFactor) };
+  const bars = plates.find(img);
+  const read = async () => {
+    const r = await scan(true, { shot, img, bars });
+    const ok = r.scene?.kind === 'battle';
+    if (ok) watcher.learn(img, r.words, bars);
+    if ((r.words.length || r.scene) && !overlay?.isVisible()) showOverlay();
+    return ok ? r.words.map((w) => w.text).join(' ') : '';
+  };
+  if (bars) {
+    fight = { said: '', wait: 0, tries: 0, hp: '', ...fight, bars: true, gone: 0 };
+    if (bars.foe) {
+      fight.down = 0;
+      if (watcher.same(img, bars)) fight.tries = 0;
+      else if (fight.wait-- <= 0) {
+        // placa meio transparente ou nome ilegível: insiste cada vez menos
+        const was = fight.said;
+        fight.said = await read();
+        fight.tries = fight.said && fight.said !== was ? 0 : Math.min(5, fight.tries + 1);
+        fight.wait = fight.tries;
+      }
+    } else if (++fight.down === 2) broadcast('game', { type: 'down' });
+    const hp = `${bars.foe?.hp} ${bars.ally?.hp}`;
+    if (bars.foe && hp !== fight.hp) { fight.hp = hp; broadcast('game', { type: 'hp', foe: bars.foe.hp, mine: bars.ally?.hp ?? null }); }
+    return fight.down ? SURE : FIGHT;
+  }
+  if (fight) {
+    // textura trocada esconde a barra: aí quem confirma é a leitura
+    if (!fight.bars && (watcher.same(img) || (await read()))) { fight.gone = 0; return FIGHT; }
+    if (++fight.gone >= 2) { endFight(); return WORLD; }
+    return SURE;
+  }
+  if (!field) await look({ img }, () => config.sage);
+  // sem barra de vida à vista, a leitura cara só roda se o canto da tela mudou, e cada vez mais espaçada
+  const t = tiny(shot.image);
+  if (turn++ % (1 + Math.min(4, Math.floor(misses / 3))) === 0 && changed(lastTiny, t)) {
+    lastTiny = t;
+    if (await read()) { misses = 0; fight = { gone: 0, bars: false }; return FIGHT; }
+    misses++;
+  }
+  return WORLD;
 }
 
 /** Liga ou desliga tudo o que o Sábio precisa. */
@@ -426,6 +482,13 @@ app.whenReady().then(() => {
   setSage();
   schedule();
   let seen = '';
-  update.start((s) => { broadcast('update', s); if (s.state !== seen) { seen = s.state; trayMenu(); } });
+  update.start((s) => {
+    broadcast('update', s);
+    if (s.state === seen) return;
+    seen = s.state;
+    trayMenu();
+    // com a janela fechada, o aviso vem pelo Windows
+    if (s.state === 'available' && !main && Notification.isSupported()) { const n = new Notification({ title: `CobbleDex ${s.version} disponível`, body: 'Clique para atualizar.', silent: true }); n.on('click', () => openMain()); n.show(); }
+  });
   if (!process.argv.includes('--hidden') || !tray) openMain();
 });

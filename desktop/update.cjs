@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const PAGE = 'https://github.com/zardzeprime/cobbledex/releases/latest';
-const EVERY = 12 * 60 * 60 * 1000;
+const EVERY = 3 * 60 * 60 * 1000;
 // a versão portátil não tem instalação para atualizar: abre a página de download
 const portable = !!process.env.PORTABLE_EXECUTABLE_FILE;
 
@@ -55,7 +55,7 @@ async function install(reopen = true) {
 function start(onChange) {
   tell = onChange;
   if (!app.isPackaged) return;
-  setTimeout(check, 15_000).unref?.(); // depois de abrir, sem atrasar nada
+  setTimeout(check, 4000).unref?.(); // depois de abrir, sem atrasar nada
   setInterval(check, EVERY).unref?.();
 }
 

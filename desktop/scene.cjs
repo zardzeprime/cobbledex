@@ -131,7 +131,7 @@ function colors(img, x, y, size, back) {
 }
 
 /** Retrato da placa de batalha, medido a partir de onde está o "Nv." */
-function battleColors(img, lv, foe) {
+function portraitAt(img, lv, foe) {
   const px = lv.x * img.width, py = (lv.y + 0) * img.height;
   const edge = foe ? img.width - px : px;
   let best = null;
@@ -142,7 +142,25 @@ function battleColors(img, lv, foe) {
     const miss = Math.abs(edge / g - c.off);
     if (miss < 2.2 && (!best || miss < best.miss)) best = { miss, g, ...c };
   }
-  return best && colors(img, px + best.dx * best.g, py + best.dy * best.g, best.size * best.g, 'under');
+  return best && { x: px + best.dx * best.g, y: py + best.dy * best.g, size: best.size * best.g };
+}
+function battleColors(img, lv, foe) {
+  const q = portraitAt(img, lv, foe);
+  return q && colors(img, q.x, q.y, q.size, 'under');
 }
 
-module.exports = { findScene, findParty, typesOf, colors, battleColors, scales };
+const FACE = 12;
+/** Miniatura do retrato, para reconhecer o mesmo Pokémon depois sem depender do nome. */
+function face(img, { x, y, size }) {
+  const out = Buffer.alloc(FACE * FACE * 3), k = size / FACE;
+  if (x < 0 || y < 0 || x + size > img.width || y + size > img.height) return null;
+  for (let j = 0; j < FACE; j++) for (let i = 0; i < FACE; i++) {
+    const c = [0, 0, 0];
+    let n = 0;
+    for (let v = Math.floor(y + j * k); v < y + (j + 1) * k && v < img.height; v++) for (let u = Math.floor(x + i * k); u < x + (i + 1) * k && u < img.width; u++) { const p = (v * img.width + u) * 4; for (const q of [0, 1, 2]) c[q] += img.data[p + 2 - q]; n++; }
+    for (const q of [0, 1, 2]) out[(j * FACE + i) * 3 + q] = c[q] / (n || 1);
+  }
+  return out.toString('base64');
+}
+
+module.exports = { findScene, findParty, typesOf, colors, battleColors, portraitAt, face, scales };

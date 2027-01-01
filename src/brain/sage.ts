@@ -12,7 +12,9 @@ export type Talk = 'pouco' | 'normal' | 'muito';
 export type GameEvent =
   | { type: 'capture'; name?: string; combo?: number }
   | { type: 'stored'; name: string }
-  | { type: 'defeat' } | { type: 'evolve' } | { type: 'playing' } | { type: 'battle-end' }
+  | { type: 'defeat' } | { type: 'evolve' } | { type: 'playing' } | { type: 'battle-end' } | { type: 'fled' } | { type: 'lost' } | { type: 'raid' } | { type: 'down' }
+  | { type: 'hp'; foe: number; mine: number | null }
+  | { type: 'item'; how: 'won' | 'found' | 'bought'; n: number; name: string }
   | { type: 'match'; won: boolean }
   | { type: 'alert'; kind: string; name: string; mine: boolean };
 
@@ -22,22 +24,24 @@ export interface Mine { name: string; types: PokemonType[]; score: number; faste
 export interface Ally { name: string; move: string; min: number; sure: boolean }
 export type Moment =
   | { t: 'hello' }
-  | { t: 'battle'; p: DexIndexItem; name: string; types: PokemonType[]; level: number | null; mine?: Mine; ally?: Ally; /** o adversário já foi apresentado: fala só do confronto. 'late': o seu só foi lido agora */ news?: 'swap' | 'late' }
+  | { t: 'battle'; p: DexIndexItem; name: string; types: PokemonType[]; level: number | null; mine?: Mine; ally?: Ally; /** o adversário já foi apresentado: fala só do confronto. 'late': o seu só foi lido agora */ news?: 'swap' | 'late'; /** já foi analisado há pouco: fala curta */ again?: boolean }
   | { t: 'wild'; p: DexIndexItem; name: string; types?: PokemonType[]; level: number | null; grade?: Grade; becomes?: string; owned: boolean; caught: number }
   | { t: 'capture'; p?: DexIndexItem; detail?: PokemonDetail | null; grade?: Grade; combo: number; count: number; total: number }
   | { t: 'stored'; name: string }
-  | { t: 'defeat'; streak: number }
+  | { t: 'defeat'; streak: number; /** acabou no meio da fala */ cut?: boolean }
+  | { t: 'fled' } | { t: 'lost' } | { t: 'raid' } | { t: 'low'; who: 'foe' | 'mine' }
+  | { t: 'item'; how: 'won' | 'found' | 'bought'; n: number; name: string; info?: string }
   | { t: 'evolve' }
   | { t: 'match'; won: boolean }
   | { t: 'alert'; kind: string; name: string; p?: DexIndexItem; mine: boolean }
   | { t: 'idle'; p?: DexIndexItem; detail?: PokemonDetail | null };
 
 /** Quanto maior, mais importante. Abaixo do corte, o nível de conversa escolhido não fala. */
-const WEIGHT: Record<Moment['t'], number> = { hello: 3, battle: 3, match: 3, alert: 3, capture: 3, evolve: 2, wild: 2, stored: 1, defeat: 1, idle: 1 };
+const WEIGHT: Record<Moment['t'], number> = { hello: 3, battle: 3, match: 3, alert: 3, capture: 3, lost: 3, raid: 3, evolve: 2, wild: 2, low: 2, item: 2, fled: 1, stored: 1, defeat: 1, idle: 1 };
 const CUT: Record<Talk, number> = { pouco: 3, normal: 1, muito: 1 };
 /** Silêncio mínimo entre falas do mesmo tipo, em segundos. */
 const REST: Record<Talk, Partial<Record<Moment['t'], number>>> = {
-  pouco: {}, normal: { defeat: 120, idle: 600, wild: 12, stored: 30 }, muito: { defeat: 30, idle: 200, wild: 5, stored: 5 }
+  pouco: {}, normal: { defeat: 120, fled: 60, item: 15, idle: 600, wild: 12, stored: 30 }, muito: { defeat: 30, item: 6, idle: 200, wild: 5, stored: 5 }
 };
 
 const pt = (t: PokemonType) => getTypeLabel(t, 'pt');
@@ -102,6 +106,12 @@ const OPEN = {
   battle: ['Análise concluída.', 'Aviso. Combate iniciado.', 'Adversário identificado.', 'Iniciando análise de combate.'],
   wild: ['Presença detectada.', 'Pokémon à vista.', 'Atenção.', 'Registro encontrado.'],
   defeat: ['Vitória confirmada.', 'Adversário derrotado. Experiência recebida.', 'Resultado dentro do calculado.', 'Vitória. Eu já sabia, mas não quis estragar a surpresa.'],
+  cut: ['Esse já foi.', 'Alvo eliminado. Eu ainda estava na análise.', 'Rápido. Nem terminei de falar.', 'Certo. Não precisou de mim.'],
+  fled: ['Fuga registrada. Ninguém viu. Só eu.', 'Retirada estratégica confirmada.', 'Batalha encerrada. Escolha prudente.'],
+  lost: ['Derrota registrada. Revise as fraquezas do time antes de voltar.', 'Não foi desta vez. Os dados ficam para a próxima.'],
+  raid: ['Raid concluída. As recompensas estão esperando por você.', 'Vitória na raid. Trabalho em equipe confirmado.'],
+  foeLow: ['Vida dele no vermelho. Se for selvagem, é hora da Pokébola.', 'Ele está quase caindo.'],
+  mineLow: ['Atenção. Sua vida está no vermelho.', 'Seu Pokémon não aguenta muito mais. Considere trocar.'],
   evolve: ['Evolução concluída. Os dados antigos foram descartados com carinho.', 'Evolução confirmada. Eles crescem rápido.', 'Evolução concluída. Recomendo revisar os golpes dele.']
 };
 /** O confronto em uma frase, do melhor para o pior. */
@@ -128,9 +138,19 @@ const feature = (p: DexIndexItem) =>
 
 /** Frases que mais se repetem: a voz Alex deixa estas prontas, para começar a falar na hora. */
 export const COMMON = [
-  ...VERSUS.flatMap(([, l]) => l), 'Troca detectada.', 'Você deve atacar primeiro.', 'Ele deve atacar primeiro.', ...OPEN.battle, ...OPEN.wild, ...OPEN.defeat, ...OPEN.evolve, ...Object.values(GRADE).flat(), 'Captura confirmada.', 'Ainda não está na sua Box.', 'Você já tem um.', 'Relatório da sessão.',
+  ...VERSUS.flatMap(([, l]) => l), 'Troca detectada.', 'Você deve atacar primeiro.', 'Ele deve atacar primeiro.', ...OPEN.battle, ...OPEN.wild, ...OPEN.defeat, ...OPEN.evolve, ...OPEN.cut, ...OPEN.fled, ...OPEN.foeLow, ...OPEN.mineLow, ...Object.values(GRADE).flat(), 'Captura confirmada.', 'Ainda não está na sua Box.', 'Você já tem um.', 'Relatório da sessão.',
   ...(Object.keys(TYPE_JOKES) as PokemonType[]).flatMap((t) => [`Fraqueza crítica: ${getTypeLabel(t, 'pt')}.`, `Imune a ${getTypeLabel(t, 'pt')}.`])
 ];
+
+/** Para que serve o que não fica na mão do Pokémon. */
+const USE: [RegExp, string][] = [
+  [/^master ball$/i, 'Captura garantida. Guarde para um lendário.'], [/^ultra ball$/i, 'Bom reforço para capturas difíceis.'], [/^quick ball$/i, 'Use logo no primeiro turno.'],
+  [/^dusk ball$/i, 'Rende mais à noite e em cavernas.'], [/^timer ball$/i, 'Fica melhor a cada turno que passa.'], [/^net ball$/i, 'Rende mais contra Água e Inseto.'], [/^fast ball$/i, 'Rende mais contra Pokémon velozes.'],
+  [/^love ball$/i, 'Rende mais contra a mesma espécie do gênero oposto.'], [/^luxury ball$/i, 'O capturado ganha amizade mais rápido.'], [/^rare candy$/i, 'Sobe um nível na hora. Guarde para os níveis altos.'],
+  [/^exp\.? candy/i, 'Experiência pronta. Use em quem ficou para trás.'], [/^(fire|water|thunder|leaf|moon|sun|shiny|dusk|dawn|ice) stone$/i, 'Pedra de evolução.'], [/ plate$/i, 'Fortalece os golpes de um tipo.'],
+  [/^(hp up|protein|iron|calcium|zinc|carbos)$/i, 'Aumenta os EVs. Confira a build antes de usar.'], [/ mint$/i, 'Muda o efeito da nature.'], [/^ability (capsule|patch)$/i, 'Troca a habilidade do Pokémon.']
+];
+export const itemUse = (name: string): string | undefined => USE.find(([re]) => re.test(name.trim()))?.[1];
 
 export interface Journal { total: number; defeats: number; since: string; by: Record<string, number> }
 export const emptyJournal = (since = ''): Journal => ({ total: 0, defeats: 0, since, by: {} });
@@ -139,10 +159,12 @@ export class Sage {
   private recent: string[] = [];
   private last = new Map<string, number>();
   private spoke = -Infinity;
-  private foe = { key: '', me: '', at: 0 };
+  private foe = { key: '', me: '', at: 0, over: 0 };
+  private low = new Set<string>();
+  private met = new Map<string, number>();
   private seen = new Map<string, number>();
   streak = 0;
-  session = { captures: 0, defeats: 0, evolutions: 0, by: {} as Record<string, number>, bestCombo: 0 };
+  session = { captures: 0, defeats: 0, evolutions: 0, items: 0, by: {} as Record<string, number>, bestCombo: 0 };
 
   constructor(private rng: () => number = Math.random, private now: () => number = Date.now) {}
 
@@ -164,9 +186,13 @@ export class Sage {
   /** O que mudou em campo? A tela é relida várias vezes por batalha; sem novidade, null. */
   field(foe: string, me = ''): 'new' | 'swap' | 'late' | null {
     const now = this.now(), had = this.foe, same = had.key === foe && now - had.at < 600_000;
+    // a placa de quem acabou de cair ainda fica um instante na tela
+    if (same && had.over && now - had.over < 6000) return null;
+    const fresh = !same || !!had.over;
+    if (fresh) this.low.clear();
     // uma leitura que perdeu o nome do seu não conta como troca
-    this.foe = { key: foe, me: me || (same ? had.me : ''), at: now };
-    return !same ? 'new' : me && me !== had.me ? (had.me ? 'swap' : 'late') : null;
+    this.foe = { key: foe, me: me || (same ? had.me : ''), at: now, over: 0 };
+    return fresh ? 'new' : me && me !== had.me ? (had.me ? 'swap' : 'late') : null;
   }
   newWild(key: string): boolean {
     const now = this.now(), at = this.seen.get(key);
@@ -174,22 +200,37 @@ export class Sage {
     if (this.seen.size > 60) this.seen.delete(this.seen.keys().next().value!);
     return at === undefined || now - at > 300_000;
   }
-  battleOver() { this.foe = { key: '', me: '', at: 0 }; }
+  /** `gone`: as placas já saíram da tela. */
+  battleOver(gone = true) { this.foe = gone ? { key: '', me: '', at: 0, over: 0 } : { ...this.foe, over: this.now() }; }
+  /** Este confronto já foi analisado há pouco? Caçando o mesmo Pokémon, a fala longa só atrasa. */
+  again(foe: string, me: string): boolean {
+    const k = `${foe}|${me}`, now = this.now(), at = this.met.get(k);
+    this.met.set(k, now);
+    return at !== undefined && now - at < 600_000;
+  }
+  /** Alguém entrou no vermelho? Avisa uma vez por Pokémon. */
+  hp(foe: number, mine: number | null): 'foe' | 'mine' | null {
+    if (!this.foe.key || this.foe.over) return null;
+    const once = (k: string, v: number | null) => { if (v === null || v <= 0 || v > 0.25 || this.low.has(k)) return false; this.low.add(k); return true; };
+    return once('foe', foe) ? 'foe' : once(`mine${this.foe.me}`, mine) ? 'mine' : null;
+  }
 
   /** A fala para o momento, ou null quando é melhor ficar quieto. */
   say(m: Moment, talk: Talk = 'normal'): string | null {
     const rare = m.t === 'wild' && (m.grade === 'S' || !!feature(m.p));
     if (WEIGHT[m.t] + (rare ? 1 : 0) < CUT[talk]) return null;
-    const now = this.now(), rest = (REST[talk][m.t] || 0) * 1000, at = this.last.get(m.t);
+    const cut = m.t === 'defeat' && !!m.cut;
+    const now = this.now(), rest = cut ? 0 : (REST[talk][m.t] || 0) * 1000, at = this.last.get(m.t);
     if (!rare && rest && at !== undefined && now - at < rest) return null;
     // o que importa menos nunca atropela a fala anterior
-    const hush = m.t === 'idle' ? 45_000 : WEIGHT[m.t] < 2 ? 8000 : 0;
+    const hush = cut ? 0 : m.t === 'idle' ? 45_000 : WEIGHT[m.t] < 2 ? 8000 : 0;
     if (now - this.spoke < hush) return null;
     const text = this.line(m, talk);
     if (text) { this.last.set(m.t, now); this.spoke = now; }
     return text || null;
   }
 
+  private verdict(score: number): string { return this.pick(VERSUS.find(([n]) => score >= n)![1]); }
   /** Seu Pokémon contra o dele: quem leva vantagem e por quê. */
   private versus(me: Mine, foe: { name: string; types: PokemonType[]; level: number | null }): string {
     const gap = me.level && foe.level ? me.level - foe.level : 0;
@@ -202,7 +243,7 @@ export class Sage {
       // sem diferença de tipo, a velocidade é o que decide
       hit.x <= 1 && hurt.x <= 1 && me.faster !== null ? (me.faster ? 'Você deve atacar primeiro.' : 'Ele deve atacar primeiro.') : ''
     ];
-    return [`${me.name} contra ${foe.name}.`, this.pick(VERSUS.find(([n]) => me.score >= n)![1]), ...why].filter(Boolean).join(' ');
+    return [`${me.name} contra ${foe.name}.`, this.verdict(me.score), ...why].filter(Boolean).join(' ');
   }
 
   private line(m: Moment, talk: Talk): string {
@@ -212,14 +253,17 @@ export class Sage {
       case 'hello': return this.pick(['Sábio ativado. Observando a sua jornada.', 'Sistema pronto. Prometo comentar só o necessário. Talvez.', 'Bem-vindo de volta. Iniciando análise do mundo.']);
       case 'battle': {
         const d = computeDefenseMatchups(m.types), best = d.quadWeak.length ? d.quadWeak : d.weak;
-        const open = this.pick(OPEN.battle);
-        const who = `${m.name}${m.level ? `, nível ${m.level}` : ''}. Tipo ${and(m.types.map(pt))}.`;
+        const named = `${m.name}${m.level ? `, nível ${m.level}` : ''}.`;
+        // quem luta rápido precisa da conclusão primeiro; o tipo só entra quando não há confronto para dizer
+        const who = m.mine ? named : `${named} Tipo ${and(m.types.map(pt))}.`;
         const weak = best.length ? `${d.quadWeak.length ? 'Fraqueza crítica' : 'Fraquezas'}: ${and(best.slice(0, 3).map(pt))}.` : '';
         const no = d.immune.length ? `Imune a ${and(d.immune.map(pt))}.` : '';
         const a = m.ally, use = !a ? '' : a.sure ? `Recomendo ${a.name}${a.move ? `, de preferência com ${a.move}` : ''}.${a.move && a.min >= 100 ? ' Um golpe deve bastar.' : ''}` : `Se ainda estiver de pé, ${a.name} se sai melhor.`;
         const versus = m.mine ? this.versus(m.mine, m) : '';
         if (m.news && m.mine) return join(m.news === 'swap' && 'Troca detectada.', versus, use);
-        return m.mine ? join(open, who, feature(m.p), weak, versus, use, this.joke(m.p, fun * 0.5, m.types)) : join(open, who, feature(m.p), weak, no, use, this.joke(m.p, fun, m.types));
+        if (m.again) return join(`${m.name} de novo.`, weak, m.mine && this.verdict(m.mine.score), use);
+        const open = this.pick(OPEN.battle);
+        return m.mine ? join(open, who, weak, versus, use, feature(m.p), this.joke(m.p, fun * 0.4, m.types)) : join(open, who, feature(m.p), weak, no, use, this.joke(m.p, fun, m.types));
       }
       case 'wild': {
         const who = `${m.name}${m.level ? `, nível ${m.level}` : ''}.`;
@@ -236,8 +280,19 @@ export class Sage {
       }
       case 'stored': return `${m.name} foi para o PC. O time está cheio.`;
       case 'defeat':
+        if (m.cut) return this.pick(OPEN.cut);
         if (m.streak > 0 && m.streak % 10 === 0) return `${m.streak} vitórias seguidas. ${this.pick(['O ecossistema local pede clemência.', 'Desempenho acima do previsto.'])}`;
         return this.pick(OPEN.defeat);
+      case 'fled': return this.pick(OPEN.fled);
+      case 'lost': return this.pick(OPEN.lost);
+      case 'raid': return this.pick(OPEN.raid);
+      case 'low': return this.pick(m.who === 'foe' ? OPEN.foeLow : OPEN.mineLow);
+      case 'item': {
+        const what = `${m.n > 1 ? `${m.n} ` : ''}${m.name}`;
+        // comprou: já sabe o que é, só vale falar se houver algo útil a dizer
+        if (m.how === 'bought') return m.info ? join(`${m.name}.`, m.info) : '';
+        return join(m.how === 'found' ? `Item encontrado: ${what}.` : `Você ganhou ${what}.`, m.info);
+      }
       case 'evolve': return this.pick(OPEN.evolve);
       case 'match': return m.won ? this.pick(['Vitória no torneio. Você avança.', 'Oponente eliminado. Próxima rodada.']) : this.pick(['Derrota registrada. Os dados serão úteis na próxima.', 'Fim de torneio. Você foi bem. Eu anotei tudo.']);
       case 'alert': {
@@ -256,6 +311,8 @@ export class Sage {
   /** Conta o que aconteceu. Devolve quantas vezes essa espécie já foi capturada. */
   note(e: GameEvent, j: Journal, species?: DexIndexItem): number {
     if (e.type === 'defeat') { this.session.defeats++; this.streak++; j.defeats++; }
+    if (e.type === 'lost') this.streak = 0;
+    if (e.type === 'item' && e.how !== 'bought') this.session.items++;
     if (e.type === 'evolve') this.session.evolutions++;
     if (e.type !== 'capture') return 0;
     this.session.captures++;
@@ -271,7 +328,7 @@ export class Sage {
     if (!s.captures && !s.defeats && !s.evolutions) return `Relatório. Nada registrado nesta sessão ainda.${j.total ? ` No total, acompanhei ${n(j.total, 'captura', 'capturas')}.` : ''}`;
     const top = Object.entries(s.by).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => (v > 1 ? `${v} ${k}` : k));
     return [`Relatório da sessão. ${n(s.captures, 'captura', 'capturas')}, ${n(s.defeats, 'vitória', 'vitórias')}${s.evolutions ? ` e ${n(s.evolutions, 'evolução', 'evoluções')}` : ''}.`,
-      top.length && `Destaques: ${and(top)}.`, s.bestCombo >= 3 && `Maior combo: ${s.bestCombo}.`, `No total, acompanhei ${n(j.total, 'captura', 'capturas')}.`,
+      top.length && `Destaques: ${and(top)}.`, s.bestCombo >= 3 && `Maior combo: ${s.bestCombo}.`, s.items > 0 && `${n(s.items, 'item recebido', 'itens recebidos')}.`, `No total, acompanhei ${n(j.total, 'captura', 'capturas')}.`,
       s.captures >= 10 ? 'Ritmo impressionante.' : s.captures === 0 ? 'Muita luta, pouca Pokébola.' : ''].filter(Boolean).join(' ');
   }
 }

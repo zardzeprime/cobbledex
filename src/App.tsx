@@ -1,4 +1,4 @@
-import { UpdateBar } from './views/Update';
+import { UpdateBar, UpdateDialog } from './views/Update';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bot, Calculator, Gem, LayoutGrid, Search, Settings as Cog, Users } from 'lucide-react';
 import { loadAbilitiesDb, loadDexIndex, loadDropsDb, loadMovesDb, loadPokemonDetail, loadSetsDb } from './data/dataStore';
@@ -174,6 +174,7 @@ export default function App() {
           <div hidden={route.view !== 'dex' || !!route.slug}><DexView active={route.view === 'dex' && !route.slug} /></div>
           <Suspense fallback={<div className="boot small">Carregando…</div>}>{view}</Suspense>
         </main>
+        {desktop && <UpdateDialog />}
         {palette && <CommandPalette onClose={() => setPalette(false)} />}
         <div className="toast" role="status" aria-live="polite">{msg && <span key={msg.n}>{msg.text}</span>}</div>
       </div>
