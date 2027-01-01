@@ -49,14 +49,17 @@ jobs:
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter CobbleDex.exe | Select-Object -First 1
           Write-Output "antes: $($exe.VersionInfo.ProductVersion)"
           Set-Content "$($exe.DirectoryName)\resources\app-update.yml" "provider: generic`nurl: http://127.0.0.1:8099`nupdaterCacheDirName: cobbledex-teste"
-          $srv = Start-Process python -ArgumentList '-m','http.server','8099','--bind','127.0.0.1','--directory','release-next' -PassThru -WindowStyle Hidden
+          $srv = Start-Process python -ArgumentList '-m','http.server','8099','--bind','127.0.0.1','--directory','release-next' -PassThru -RedirectStandardError srv.txt -RedirectStandardOutput srv-out.txt
           Start-Sleep 3
           $env:COBBLEDEX_SMOKE = 'update'
-          Start-Process $exe.FullName
+          Get-ChildItem release-next -File | ForEach-Object { "$($_.Name) $($_.Length)" }
+          Start-Process $exe.FullName -RedirectStandardOutput app.txt -RedirectStandardError app-err.txt
           $v = ''
-          foreach ($i in 1..60) { Start-Sleep 3; $v = (Get-Item $exe.FullName -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($v -like '99.*') { break } }
+          foreach ($i in 1..50) { Start-Sleep 3; $v = (Get-Item $exe.FullName -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($v -like '99.*') { break } }
           Stop-Process -Id $srv.Id
           Write-Output "depois: $v"
+          Get-Content srv.txt, app.txt, app-err.txt -ErrorAction SilentlyContinue | Select-Object -Last 80
+          Get-Process | Where-Object { $_.Name -like '*cobble*' -or $_.Name -like 'installer*' } | Format-Table Name, Id, Path
           if ($v -notlike '99.*') { throw 'O app instalado não se atualizou' }
       - name: Publicar versão
         if: github.ref == 'refs/heads/main'

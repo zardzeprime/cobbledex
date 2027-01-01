@@ -14,7 +14,7 @@ function load() {
   updater = require('electron-updater').autoUpdater;
   updater.autoDownload = false;
   updater.autoInstallOnAppQuit = true;
-  updater.logger = { info() {}, debug() {}, warn: console.warn, error: console.error };
+  updater.logger = process.env.COBBLEDEX_SMOKE ? console : { info() {}, debug() {}, warn: console.warn, error: console.error };
   updater.on('download-progress', (p) => { const pct = Math.round(p.percent); if (pct !== status.pct) set({ state: 'downloading', pct }); });
   updater.on('error', () => {}); // tratado em quem chamou
   return updater;
@@ -27,7 +27,7 @@ async function check() {
     const r = await load().checkForUpdates();
     if (r?.isUpdateAvailable) set({ state: 'available', version: r.updateInfo.version, portable });
     else set({ state: 'none' });
-  } catch (e) { console.error('atualização', e.message); set({ state: 'error' }); }
+  } catch (e) { console.error('atualização', e.stack); set({ state: 'error' }); }
   return status;
 }
 
