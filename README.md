@@ -91,3 +91,7 @@ npm run build:sprites
 [Cobblemon](https://cobblemon.com), [Cobbleverse (Lumyverse)](https://www.lumyverse.com/cobbleverse/), [Pokémon Showdown](https://pokemonshowdown.com), [PokéAPI](https://pokeapi.co) e [Tesseract.js](https://github.com/naptha/tesseract.js).
 
 Projeto de fã, sem ligação com Nintendo, Creatures, GAME FREAK, Mojang ou Cobblemon.
+
+### Atualização
+
+A partir da 4.4.1, o app instalado avisa quando sai versão nova e se atualiza com um clique em **Atualizar agora**. Time, Box e ajustes ficam guardados. A versão portátil abre a página de download.

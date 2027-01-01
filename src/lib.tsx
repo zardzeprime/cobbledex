@@ -108,6 +108,7 @@ export interface DesktopConfig {
   /** jogo que não é o Cobblemon: lê a tela toda, com qualquer fonte */
   generic: boolean;
 }
+export interface UpdateStatus { state: 'idle' | 'checking' | 'available' | 'downloading' | 'installing' | 'none' | 'error'; current: string; version?: string; pct?: number; portable?: boolean }
 export interface DesktopApi {
   version: string;
   scan(): Promise<ScanResult>;
@@ -120,6 +121,11 @@ export interface DesktopApi {
   getConfig(): Promise<DesktopConfig>;
   setConfig(c: Partial<DesktopConfig>): Promise<{ config: DesktopConfig; failedKeys: string[] }>;
   onConfig(cb: (c: DesktopConfig) => void): () => void;
+  update(): Promise<UpdateStatus>;
+  checkUpdate(): Promise<UpdateStatus>;
+  /** baixa, instala e reabre */
+  installUpdate(): void;
+  onUpdate(cb: (s: UpdateStatus) => void): () => void;
   displays(): Promise<{ id: string; label: string }[]>;
   preview(): Promise<string | null>;
   toggleOverlay(on?: boolean): void;

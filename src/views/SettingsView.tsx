@@ -1,4 +1,5 @@
 import { isCobblemon } from '../data/game';
+import { UpdateControl, useVersion } from './Update';
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Download } from 'lucide-react';
 import { desktop, useApp, type DesktopConfig } from '../lib';
@@ -75,6 +76,7 @@ function DesktopSettings() {
   const { toast } = useApp();
   const [c, setC] = useState<DesktopConfig | null>(null);
   const [failed, setFailed] = useState<string[]>([]);
+  const version = useVersion();
   const [displays, setDisplays] = useState<{ id: string; label: string }[]>([]);
   const [models, setModels] = useState<string[] | null>(null);
   const [mem, setMem] = useState(0);
@@ -110,6 +112,7 @@ function DesktopSettings() {
       </div>
       <div className="block">
         <h2>Neste PC</h2>
+        <Row title={`Versão ${version || ''}`} hint="Confere sozinho se há versão nova. Seu time e sua Box ficam guardados."><UpdateControl /></Row>
         <Row title="Abrir junto com o Windows" hint="Fica só na bandeja, perto do relógio."><Switch label="Abrir junto com o Windows" on={c.startup} onChange={(startup) => void up({ startup })} /></Row>
         <Row title="Memória em uso" hint="Fechar esta janela libera a maior parte; os atalhos continuam funcionando."><b>{mem ? `${mem} MB` : '…'}</b></Row>
         <Row title="Conversa livre com Ollama" hint={models === null ? 'Procurando o Ollama…' : models.length ? 'Opcional. Um modelo local comenta as respostas. Usa bem mais memória enquanto escreve.' : 'Opcional. Instale o Ollama (ollama.com) e baixe um modelo para ligar. O assistente já funciona sem ele.'}>

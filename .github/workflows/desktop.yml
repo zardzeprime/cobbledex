@@ -36,6 +36,28 @@ jobs:
           name: CobbleDex-Windows
           path: release/*.exe
           compression-level: 0
+      # instala esta versão, oferece uma mais nova num servidor local e confere se ela se atualiza
+      - name: Testar a atualização do app instalado
+        if: github.ref != 'refs/heads/main'
+        shell: pwsh
+        timeout-minutes: 12
+        run: |
+          npx electron-builder --win nsis --publish never --config.extraMetadata.version=99.0.0 --config.directories.output=release-next
+          if ($LASTEXITCODE -ne 0) { throw 'Não gerou a versão nova' }
+          $setup = Get-ChildItem release\CobbleDex-Instalador-*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter CobbleDex.exe | Select-Object -First 1
+          Write-Output "antes: $($exe.VersionInfo.ProductVersion)"
+          Set-Content "$($exe.DirectoryName)\resources\app-update.yml" "provider: generic`nurl: http://127.0.0.1:8099`nupdaterCacheDirName: cobbledex-teste"
+          $srv = Start-Process python -ArgumentList '-m','http.server','8099','--bind','127.0.0.1','--directory','release-next' -PassThru -WindowStyle Hidden
+          Start-Sleep 3
+          $env:COBBLEDEX_SMOKE = 'update'
+          Start-Process $exe.FullName
+          $v = ''
+          foreach ($i in 1..60) { Start-Sleep 3; $v = (Get-Item $exe.FullName -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($v -like '99.*') { break } }
+          Stop-Process -Id $srv.Id
+          Write-Output "depois: $v"
+          if ($v -notlike '99.*') { throw 'O app instalado não se atualizou' }
       - name: Publicar versão
         if: github.ref == 'refs/heads/main'
         shell: bash
@@ -44,5 +66,5 @@ jobs:
         run: |
           v="v$(node -p "require('./package.json').version")"
           if gh release view "$v" >/dev/null 2>&1; then echo "$v já publicada"; exit 0; fi
-          gh release create "$v" release/*.exe --target "$GITHUB_SHA" --title "CobbleDex $v" \
+          gh release create "$v" release/*.exe release/*.blockmap release/latest.yml --target "$GITHUB_SHA" --title "CobbleDex $v" \
             --notes "Baixe o **Instalador** (recomendado) ou a versão **Portátil**, que abre sem instalar. O Windows pode avisar que o editor é desconhecido: clique em Mais informações e Executar assim mesmo."

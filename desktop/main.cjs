@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const ocr = require('./ocr.cjs');
+const update = require('./update.cjs');
 
 const DIST = path.join(__dirname, '..', 'dist');
 const ORIGIN = 'app://cobbledex';
@@ -248,6 +249,7 @@ function trayMenu() {
     ...(config.generic ? [] : [{ label: 'Pokédex de campo', type: 'checkbox', checked: field, accelerator: config.hotkeyField, registerAccelerator: false, click: () => setField(!field) }]),
     { label: 'Ler sozinho', type: 'checkbox', checked: config.auto, click: (i) => applyConfig({ auto: i.checked }) },
     { type: 'separator' },
+    ...(update.status().state === 'available' ? [{ label: `Atualizar para a versão ${update.status().version}`, click: () => { openMain('/ajustes'); void update.install(); } }] : []),
     { label: 'Sair', click: () => app.quit() }
   ]));
 }
@@ -296,6 +298,12 @@ async function llmAsk(sender, id, messages) {
 
 async function smoke(file) {
   let code = 1;
+  if (file === 'update') { // instala a versão nova por cima e sai
+    const s = await update.check();
+    if (s.state !== 'available') { console.error(s); app.exit(1); return; }
+    await update.install(false);
+    return;
+  }
   try {
     const image = nativeImage.createFromPath(file);
     const words = await ocr.read({ data: image.toBitmap(), ...image.getSize() });
@@ -346,6 +354,9 @@ app.whenReady().then(() => {
   ipcMain.on('field', (_e, on) => { if (!config.generic) setField(!!on); });
   ipcMain.handle('field-on', () => field);
   ipcMain.on('open-shots', () => { try { fs.mkdirSync(SHOTS(), { recursive: true }); void shell.openPath(SHOTS()); } catch (e) { console.error(e); } });
+  ipcMain.handle('update', () => update.status());
+  ipcMain.handle('update-check', () => update.check());
+  ipcMain.on('update-install', () => void update.install());
   ipcMain.handle('displays', () => screen.getAllDisplays().map((d, i) => ({ id: String(d.id), label: `Monitor ${i + 1} (${d.size.width}×${d.size.height})` })));
   ipcMain.handle('preview', async () => { const s = await capture(960).catch(() => null); return s ? `data:image/jpeg;base64,${s.image.toJPEG(70).toString('base64')}` : null; });
   ipcMain.handle('memory', () => Math.round(app.getAppMetrics().reduce((n, m) => n + (m.memory.privateBytes || m.memory.workingSetSize), 0) / 1024));
@@ -372,5 +383,7 @@ app.whenReady().then(() => {
   failedKeys = bindKeys();
   trayMenu();
   schedule();
+  let seen = '';
+  update.start((s) => { broadcast('update', s); if (s.state !== seen) { seen = s.state; trayMenu(); } });
   if (!process.argv.includes('--hidden') || !tray) openMain();
 });

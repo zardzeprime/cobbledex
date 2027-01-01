@@ -13,4 +13,4 @@ dist-ssr
 *.sw?
 *.tsbuildinfo
 .vercel
-release
+release*/
