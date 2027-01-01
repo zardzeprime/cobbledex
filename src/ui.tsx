@@ -110,7 +110,9 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
-    if (d && !d.open) d.showModal();
+    if (!d || d.open) return;
+    d.showModal(); // sozinho, ele foca o botão de fechar
+    d.querySelector<HTMLElement>('.modal-body input:not([type=checkbox]), .modal-body textarea')?.focus();
   }, []);
   return (
     <dialog ref={ref} className={`modal${wide ? ' wide' : ''}`} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
