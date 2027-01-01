@@ -15,6 +15,7 @@ const R = {
   storedPt: rx(`^Seu time est(?:á|ava) cheio! ${NAME} foi (?:adicionado|enviado)`),
   echo: rx(`^✔ Você capturou seu Eco: ${NAME}\\.`),
   xp: /^\+ [\d.,]+ XP \((Captura|Derrota|Evolução)\)/,
+  cup: /^✔ (\w{2,16}) derrotou (\w{2,16}) •/,
   mine: rx(`^(?:\\\\n|\\s)*★ O ${NAME} é seu!`),
   alert: rx(`^\\\\n(ULTRA BEAST|LENDÁRIO|MÍTICO|PARADOXO) • ${NAME}\\\\nApareceu perto de (\\w{2,16})`)
 };
@@ -43,6 +44,11 @@ function createParser(emit) {
       if (m[1] === 'Derrota') emit({ type: 'defeat' });
       else if (m[1] === 'Evolução') emit({ type: 'evolve' });
       else { emit({ type: 'capture', name: fresh(now, 15_000) ? last.name : undefined, combo }); last = null; waiting = null; }
+      return;
+    }
+    if ((m = t.match(R.cup))) {
+      const [w, l] = [m[1], m[2]].map((x) => !!me && x.toLowerCase() === me.toLowerCase());
+      if (w || l) emit({ type: 'match', won: w });
       return;
     }
     if ((m = t.match(R.mine))) { emit({ type: 'alert', kind: '', name: m[1], mine: true }); return; }

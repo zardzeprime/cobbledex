@@ -172,9 +172,12 @@ export async function understand(scene: RawScene | null | undefined, words: OcrW
   const text = words.map((w) => w.text).join(' ');
   const panel = !scene && new Set(words.map((w) => plain(w.text)).filter((w) => PANEL.test(w))).size >= 2;
   for (const s of spotted.slice(0, 6)) {
-    const foe = panel ? false : s.side !== 'ally';
+    // na batalha do Cobblemon a pessoa fica sempre à esquerda e o adversário à direita, mesmo sem nível legível
+    const fight = scene?.kind === 'battle';
+    if (fight && s.x >= 0.4 && s.x <= 0.6) continue;
+    const foe = panel ? false : fight ? s.x > 0.6 : s.side !== 'ally';
     const near = words.filter((w) => Math.abs(w.y - s.y) < 0.03).map((w) => w.text).join(' ');
-    const colors = scene?.kind === 'battle' ? (s.side === 'foe' ? scene.foe : s.side === 'ally' ? scene.ally : null) : null;
+    const colors = scene?.kind === 'battle' ? (foe ? scene.foe : scene.ally) : null;
     const ev: Evidence = { form: splitForm(near).form, colors, resting: panel, types: panel ? typesIn(words) : undefined };
     await add(s.id, s.level, foe ? 'foe' : 'mine', ev);
     if (panel && mons.length) {

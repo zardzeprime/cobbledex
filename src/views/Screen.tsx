@@ -55,9 +55,10 @@ export function useReading(scan: ScanResult | null) {
   return { reading: r, mon, at, setAt, setForm, next };
 }
 
-interface Advice { foe: Fighter; list: Counter[]; from: 'team' | 'box' | 'dex' }
+interface Advice { foe: Fighter; list: Counter[]; from: 'field' | 'team' | 'box' | 'dex' }
 /** Quem usar contra o alvo: primeiro o time, depois a Box, e sem nenhum dos dois a Pokédex toda. */
-export function useAdvice(id: number | undefined, level: number | null, form = 'base'): Advice | null {
+export function useAdvice(id: number | undefined, level: number | null, form = 'base', mine?: { id: number; form: string }): Advice | null {
+  const meId = mine?.id, meForm = mine?.form;
   const { team, box, db, dex, levelCap } = useApp();
   const [a, setA] = useState<Advice | null>(null);
   useEffect(() => {
@@ -68,20 +69,21 @@ export function useAdvice(id: number | undefined, level: number | null, form = '
       if (!m || !on) return;
       const inTeam: Pick[] = team.slots.filter((s) => !!s).map((s) => ({ pokemonId: s!.pokemonId, form: s!.variantKey }));
       const inBox: Pick[] = box.map((b) => ({ pokemonId: b.pokemonId, form: b.form }));
-      const from = inTeam.length ? 'team' : inBox.length ? 'box' : 'dex';
-      const pool = from === 'team' ? inTeam : from === 'box' ? inBox : prefilterVs(m.fighter.types, dex, db, 40);
+      // time sorteado: quem está em campo não é do time salvo, então o time salvo não serve de conselho
+      const from = meId && !inTeam.some((x) => x.pokemonId === meId) ? 'field' : inTeam.length ? 'team' : inBox.length ? 'box' : 'dex';
+      const pool = from === 'field' ? [{ pokemonId: meId!, form: meForm! }] : from === 'team' ? inTeam : from === 'box' ? inBox : prefilterVs(m.fighter.types, dex, db, 40);
       const list = await findCounters(m.fighter, pool, db, { limit: 3, level: level || 50, levelCap });
       if (on) setA({ foe: m.fighter, list, from });
     })();
     return () => { on = false; };
-  }, [id, level, form, team, box, db, dex, levelCap]);
+  }, [id, level, form, meId, meForm, team, box, db, dex, levelCap]);
   return id ? a : null;
 }
 
-export function FoePanel({ s, compact }: { s: Pick2; compact?: boolean }) {
+export function FoePanel({ s, compact, mine }: { s: Pick2; compact?: boolean; mine?: { id: number; form: string } }) {
   const { byId } = useApp();
   const p = byId.get(s.id);
-  const adv = useAdvice(s.id, s.level, s.form);
+  const adv = useAdvice(s.id, s.level, s.form, mine);
   const v = useDetail(s.id);
   if (!p) return null;
   const types = v ? variantOf(v, s.form).types : p.types;
@@ -91,7 +93,7 @@ export function FoePanel({ s, compact }: { s: Pick2; compact?: boolean }) {
       <div className="foe-h"><Sprite id={p.id} slug={v ? variantOf(v, s.form).showdownSlug : undefined} size={compact ? 52 : 72} mode="art" /><div><b>{p.name}</b>{s.level && <small>Nv. {s.level}</small>}<span className="types">{types.map((t) => <TypeChip key={t} type={t} small />)}</span></div></div>
       <div className="foe-w"><small>Bata com</small><span className="types">{m.quadWeak.map((t) => <TypeChip key={t} type={t} small mult="4×" />)}{m.weak.slice(0, compact ? 5 : 9).map((t) => <TypeChip key={t} type={t} small />)}</span></div>
       {m.immune.length > 0 && <div className="foe-w"><small>Não faz efeito</small><span className="types">{m.immune.map((t) => <TypeChip key={t} type={t} small />)}</span></div>}
-      {adv ? <><small className="foe-t">{adv.from === 'team' ? 'Do seu time' : adv.from === 'box' ? 'Da sua Box' : 'Boas respostas'}</small><CounterList list={adv.list} compact={compact} /></> : <small className="muted">Calculando…</small>}
+      {adv ? <><small className="foe-t">{adv.from === 'field' ? 'Quem você tem em campo' : adv.from === 'team' ? 'Do seu time' : adv.from === 'box' ? 'Da sua Box' : 'Boas respostas'}</small><CounterList list={adv.list} compact={compact} /></> : <small className="muted">Calculando…</small>}
     </div>
   );
 }
@@ -188,7 +190,7 @@ export function ReadingPanel({ state, say, saveKey, nextKey }: { state: ReturnTy
       <small className="muted">{TITLE[r.kind]}</small>
       {many && <div className="row wrap">{r.mons.map((m, i) => <button key={i} type="button" className="chip" aria-pressed={i === at} onClick={() => setAt(i)}>{m.name}{m.side === 'mine' && r.kind !== 'box' && owned(m).team ? ' ✓' : ''}</button>)}</div>}
       <FormPicker m={mon} onPick={setForm} />
-      {mon.side === 'wild' ? <WildPanel m={mon} /> : mon.side === 'foe' ? <FoePanel s={mon} compact /> : <MinePanel m={mon} say={say} />}
+      {mon.side === 'wild' ? <WildPanel m={mon} /> : mon.side === 'foe' ? <FoePanel s={mon} compact mine={r.kind === 'battle' ? mine[0] : undefined} /> : <MinePanel m={mon} say={say} />}
       {r.kind === 'party' && mine.length > 1 && <button type="button" className="btn small" onClick={() => say(save(mine))}>Guardar os {mine.length} na Box</button>}
       {saveKey && nextKey && (mine.length > 0 || r.kind === 'wild' || many || mon.forms.length > 1) && <small className="muted">{[mine.length > 0 && `${saveKey} guarda na Box`, r.kind === 'wild' && `${saveKey} favorita`, (many || mon.forms.length > 1) && `${nextKey} troca`].filter(Boolean).join(', ')}</small>}
     </>

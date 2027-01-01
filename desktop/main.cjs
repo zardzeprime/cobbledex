@@ -209,7 +209,7 @@ async function fieldLoop() {
 }
 
 /* ---------- modo automático ---------- */
-let timer = null, lastTiny = null, misses = 0, turn = 0, stopLog = null;
+let timer = null, lastTiny = null, misses = 0, turn = 0, stopLog = null, fighting = false;
 /** Miniatura do canto onde fica a placa do adversário. */
 function tiny(image) {
   const { width, height } = image.getSize();
@@ -236,6 +236,9 @@ function schedule() {
         lastTiny = t;
         const r = await scan(true);
         misses = r.words.length || r.scene ? 0 : misses + 1;
+        if (r.scene?.kind === 'battle') fighting = true;
+        // duas leituras seguidas sem as placas: a batalha acabou
+        else if (fighting && misses > 1) { fighting = false; broadcast('game', { type: 'battle-end' }); }
         if ((r.words.length || r.scene) && !overlay?.isVisible()) showOverlay();
       }
     } catch (e) { console.error(e); }

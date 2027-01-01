@@ -1,5 +1,5 @@
 import type { DexIndexItem, PokemonDetail, PokemonType } from '../types/pokemon';
-import { computeDefenseMatchups, getTypeLabel } from '../data/typesChart';
+import { computeDefenseMatchups, getAttackMultiplier, getTypeLabel } from '../data/typesChart';
 import type { Grade } from './potential';
 
 /*
@@ -12,23 +12,28 @@ export type Talk = 'pouco' | 'normal' | 'muito';
 export type GameEvent =
   | { type: 'capture'; name?: string; combo?: number }
   | { type: 'stored'; name: string }
-  | { type: 'defeat' } | { type: 'evolve' } | { type: 'playing' }
+  | { type: 'defeat' } | { type: 'evolve' } | { type: 'playing' } | { type: 'battle-end' }
+  | { type: 'match'; won: boolean }
   | { type: 'alert'; kind: string; name: string; mine: boolean };
 
-export interface Ally { name: string; move: string; min: number; faster: boolean | null }
+/** Quem da pessoa está em campo, e a nota do duelo contra o adversário (0 a 100). */
+export interface Mine { name: string; types: PokemonType[]; score: number; faster: boolean | null; level?: number | null }
+/** Alguém do banco que se sai melhor. `sure`: é do time salvo; senão, só foi visto nesta luta. */
+export interface Ally { name: string; move: string; min: number; sure: boolean }
 export type Moment =
   | { t: 'hello' }
-  | { t: 'battle'; p: DexIndexItem; name: string; types: PokemonType[]; level: number | null; ally?: Ally; from?: 'team' | 'box' | 'dex' }
+  | { t: 'battle'; p: DexIndexItem; name: string; types: PokemonType[]; level: number | null; mine?: Mine; ally?: Ally; /** o adversário já foi apresentado: fala só do confronto. 'late': o seu só foi lido agora */ news?: 'swap' | 'late' }
   | { t: 'wild'; p: DexIndexItem; name: string; types?: PokemonType[]; level: number | null; grade?: Grade; becomes?: string; owned: boolean; caught: number }
   | { t: 'capture'; p?: DexIndexItem; detail?: PokemonDetail | null; grade?: Grade; combo: number; count: number; total: number }
   | { t: 'stored'; name: string }
   | { t: 'defeat'; streak: number }
   | { t: 'evolve' }
+  | { t: 'match'; won: boolean }
   | { t: 'alert'; kind: string; name: string; p?: DexIndexItem; mine: boolean }
   | { t: 'idle'; p?: DexIndexItem; detail?: PokemonDetail | null };
 
 /** Quanto maior, mais importante. Abaixo do corte, o nível de conversa escolhido não fala. */
-const WEIGHT: Record<Moment['t'], number> = { hello: 3, battle: 3, alert: 3, capture: 3, evolve: 2, wild: 2, stored: 1, defeat: 1, idle: 1 };
+const WEIGHT: Record<Moment['t'], number> = { hello: 3, battle: 3, match: 3, alert: 3, capture: 3, evolve: 2, wild: 2, stored: 1, defeat: 1, idle: 1 };
 const CUT: Record<Talk, number> = { pouco: 3, normal: 1, muito: 1 };
 /** Silêncio mínimo entre falas do mesmo tipo, em segundos. */
 const REST: Record<Talk, Partial<Record<Moment['t'], number>>> = {
@@ -99,6 +104,11 @@ const OPEN = {
   defeat: ['Vitória confirmada.', 'Adversário derrotado. Experiência recebida.', 'Resultado dentro do calculado.', 'Vitória. Eu já sabia, mas não quis estragar a surpresa.'],
   evolve: ['Evolução concluída. Os dados antigos foram descartados com carinho.', 'Evolução confirmada. Eles crescem rápido.', 'Evolução concluída. Recomendo revisar os golpes dele.']
 };
+/** O confronto em uma frase, do melhor para o pior. */
+const VERSUS: [number, string[]][] = [
+  [75, ['Confronto muito favorável.', 'Vantagem clara sua.']], [55, ['Você leva vantagem.', 'Confronto favorável.']],
+  [40, ['Disputa equilibrada.', 'Confronto parelho.']], [0, ['Confronto desfavorável.', 'Alerta. Você está em desvantagem.']]
+];
 const GRADE: Record<Grade, string[]> = {
   S: ['Avaliação: nota S. Recomendo capturar imediatamente.', 'Nota S. Largue o que estiver fazendo.'],
   A: ['Avaliação: nota A. Vale a Pokébola.', 'Nota A. Forte candidato ao time.'],
@@ -118,7 +128,7 @@ const feature = (p: DexIndexItem) =>
 
 /** Frases que mais se repetem: a voz Alex deixa estas prontas, para começar a falar na hora. */
 export const COMMON = [
-  ...OPEN.battle, ...OPEN.wild, ...OPEN.defeat, ...OPEN.evolve, ...Object.values(GRADE).flat(), 'Captura confirmada.', 'Ainda não está na sua Box.', 'Você já tem um.', 'Relatório da sessão.',
+  ...VERSUS.flatMap(([, l]) => l), 'Troca detectada.', 'Você deve atacar primeiro.', 'Ele deve atacar primeiro.', ...OPEN.battle, ...OPEN.wild, ...OPEN.defeat, ...OPEN.evolve, ...Object.values(GRADE).flat(), 'Captura confirmada.', 'Ainda não está na sua Box.', 'Você já tem um.', 'Relatório da sessão.',
   ...(Object.keys(TYPE_JOKES) as PokemonType[]).flatMap((t) => [`Fraqueza crítica: ${getTypeLabel(t, 'pt')}.`, `Imune a ${getTypeLabel(t, 'pt')}.`])
 ];
 
@@ -129,7 +139,7 @@ export class Sage {
   private recent: string[] = [];
   private last = new Map<string, number>();
   private spoke = -Infinity;
-  private foe = { key: '', at: 0 };
+  private foe = { key: '', me: '', at: 0 };
   private seen = new Map<string, number>();
   streak = 0;
   session = { captures: 0, defeats: 0, evolutions: 0, by: {} as Record<string, number>, bestCombo: 0 };
@@ -151,11 +161,12 @@ export class Sage {
     return any.length ? this.pick(any) : '';
   }
 
-  /** O adversário já foi comentado nesta luta? A tela é relida várias vezes por batalha. */
-  newFoe(key: string): boolean {
-    const now = this.now(), same = this.foe.key === key && now - this.foe.at < 180_000;
-    this.foe = { key, at: now };
-    return !same;
+  /** O que mudou em campo? A tela é relida várias vezes por batalha; sem novidade, null. */
+  field(foe: string, me = ''): 'new' | 'swap' | 'late' | null {
+    const now = this.now(), had = this.foe, same = had.key === foe && now - had.at < 600_000;
+    // uma leitura que perdeu o nome do seu não conta como troca
+    this.foe = { key: foe, me: me || (same ? had.me : ''), at: now };
+    return !same ? 'new' : me && me !== had.me ? (had.me ? 'swap' : 'late') : null;
   }
   newWild(key: string): boolean {
     const now = this.now(), at = this.seen.get(key);
@@ -163,7 +174,7 @@ export class Sage {
     if (this.seen.size > 60) this.seen.delete(this.seen.keys().next().value!);
     return at === undefined || now - at > 300_000;
   }
-  battleOver() { this.foe = { key: '', at: 0 }; }
+  battleOver() { this.foe = { key: '', me: '', at: 0 }; }
 
   /** A fala para o momento, ou null quando é melhor ficar quieto. */
   say(m: Moment, talk: Talk = 'normal'): string | null {
@@ -179,6 +190,21 @@ export class Sage {
     return text || null;
   }
 
+  /** Seu Pokémon contra o dele: quem leva vantagem e por quê. */
+  private versus(me: Mine, foe: { name: string; types: PokemonType[]; level: number | null }): string {
+    const gap = me.level && foe.level ? me.level - foe.level : 0;
+    const top = (from: PokemonType[], to: PokemonType[]) => from.map((t) => ({ t, x: getAttackMultiplier(t, to) })).sort((a, b) => b.x - a.x)[0];
+    const hit = top(me.types, foe.types), hurt = top(foe.types, me.types);
+    const why = [
+      hit.x > 1 ? `Seus golpes de ${pt(hit.t)} são super efetivos.` : hit.x === 0 ? `Golpes de ${pt(hit.t)} não fazem efeito nele.` : '',
+      hurt.x > 1 ? `Cuidado com os golpes de ${pt(hurt.t)}.` : '',
+      gap >= 15 ? `Você está ${gap} níveis acima.` : gap <= -15 ? `Ele está ${-gap} níveis acima.` : '',
+      // sem diferença de tipo, a velocidade é o que decide
+      hit.x <= 1 && hurt.x <= 1 && me.faster !== null ? (me.faster ? 'Você deve atacar primeiro.' : 'Ele deve atacar primeiro.') : ''
+    ];
+    return [`${me.name} contra ${foe.name}.`, this.pick(VERSUS.find(([n]) => me.score >= n)![1]), ...why].filter(Boolean).join(' ');
+  }
+
   private line(m: Moment, talk: Talk): string {
     const fun = talk === 'muito' ? 0.75 : talk === 'normal' ? 0.45 : 0.15;
     const join = (...s: (string | false | undefined)[]) => s.filter(Boolean).join(' ');
@@ -190,8 +216,10 @@ export class Sage {
         const who = `${m.name}${m.level ? `, nível ${m.level}` : ''}. Tipo ${and(m.types.map(pt))}.`;
         const weak = best.length ? `${d.quadWeak.length ? 'Fraqueza crítica' : 'Fraquezas'}: ${and(best.slice(0, 3).map(pt))}.` : '';
         const no = d.immune.length ? `Imune a ${and(d.immune.map(pt))}.` : '';
-        const a = m.ally, use = a && m.from !== 'dex' ? `Recomendo ${a.name}${a.move ? `, de preferência com ${a.move}` : ''}.${a.move && a.min >= 100 ? ' Um golpe deve bastar.' : ''}` : '';
-        return join(open, who, feature(m.p), weak, no, use, this.joke(m.p, fun, m.types));
+        const a = m.ally, use = !a ? '' : a.sure ? `Recomendo ${a.name}${a.move ? `, de preferência com ${a.move}` : ''}.${a.move && a.min >= 100 ? ' Um golpe deve bastar.' : ''}` : `Se ainda estiver de pé, ${a.name} se sai melhor.`;
+        const versus = m.mine ? this.versus(m.mine, m) : '';
+        if (m.news && m.mine) return join(m.news === 'swap' && 'Troca detectada.', versus, use);
+        return m.mine ? join(open, who, feature(m.p), weak, versus, use, this.joke(m.p, fun * 0.5, m.types)) : join(open, who, feature(m.p), weak, no, use, this.joke(m.p, fun, m.types));
       }
       case 'wild': {
         const who = `${m.name}${m.level ? `, nível ${m.level}` : ''}.`;
@@ -211,6 +239,7 @@ export class Sage {
         if (m.streak > 0 && m.streak % 10 === 0) return `${m.streak} vitórias seguidas. ${this.pick(['O ecossistema local pede clemência.', 'Desempenho acima do previsto.'])}`;
         return this.pick(OPEN.defeat);
       case 'evolve': return this.pick(OPEN.evolve);
+      case 'match': return m.won ? this.pick(['Vitória no torneio. Você avança.', 'Oponente eliminado. Próxima rodada.']) : this.pick(['Derrota registrada. Os dados serão úteis na próxima.', 'Fim de torneio. Você foi bem. Eu anotei tudo.']);
       case 'alert': {
         const kind = m.kind ? `${m.kind.charAt(0)}${m.kind.slice(1).toLowerCase()}` : 'Raro';
         const weak = m.p ? computeDefenseMatchups(m.p.types) : null, w = weak && (weak.quadWeak.length ? weak.quadWeak : weak.weak).slice(0, 2).map(pt);

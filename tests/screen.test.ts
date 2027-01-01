@@ -50,6 +50,12 @@ describe('reconhece a tela aberta', () => {
     expect(bat.kind).toBe('battle');
     expect(bat.mons.find((m) => m.side === 'foe')).toMatchObject({ name: 'Ninetales', level: 60, form: 'alola' });
     expect(aim).toMatchObject({ kind: 'wild', mons: [{ name: 'Gible', level: 24 }] });
+    expect(bat.mons.map((m) => `${m.name} ${m.side}`).sort()).toEqual(['Ninetales foe', 'Slowbro mine']);
+  });
+  it('batalha: esquerda é seu e direita é do adversário, mesmo sem nível legível', async () => {
+    const w = (text: string, x: number, line: number): OcrWord => ({ text, conf: 90, x, y: 0.05, w: 0.05, h: 0.01, line }), words = [w('Slowbro', 0.05, 1), w('Ninetales', 0.85, 2), w('Garchomp', 0.47, 3)], idx = buildNameIndex(dex);
+    const r = await understand({ kind: 'battle', foe: null, ally: null }, words, spotPokemon(words, idx), { dex, db, idx, load: loadPokemonDetail, palettes });
+    expect(r.mons.map((m) => `${m.name} ${m.side}`).sort()).toEqual(['Ninetales foe', 'Slowbro mine']);
   });
   it('captura reescalada, com as letras borradas', async () => {
     const a = await read('tela-pc-g3', [1919, 1079]), b = await read('tela-pc-g4', [1920, 1080], 0.75), c = await read('tela-party-g3', [1919, 1079]);

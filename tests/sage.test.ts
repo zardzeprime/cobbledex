@@ -36,6 +36,11 @@ describe('registro do jogo', () => {
     const r = parse(['[10:00:00] [Render thread/INFO]: Setting user: Fulano', chat('+ 12.0 XP (Derrota)'), chat('+ 30.0 XP (Evolução)'), chat('\\nULTRA BEAST • Xurkitree\\nApareceu perto de Outro. Quem captura primeiro?\\n'), chat('\\nLENDÁRIO • Type: Null\\nApareceu perto de Fulano. Quem captura primeiro?\\n'), chat('\\n\\n★ O Chi-yu é seu! Só você e sua guilda podem chegar perto')]);
     expect(r).toEqual([{ type: 'defeat' }, { type: 'evolve' }, { type: 'alert', kind: 'ULTRA BEAST', name: 'Xurkitree', mine: false }, { type: 'alert', kind: 'LENDÁRIO', name: 'Type: Null', mine: true }, { type: 'alert', kind: '', name: 'Chi-yu', mine: true }]);
   });
+  it('resultado do torneio só quando é com a pessoa', () => {
+    const me = '[10:00:00] [Render thread/INFO]: Setting user: Fulano';
+    expect(parse([me, chat('✔ Outro derrotou Alguem • vaga garantida: Rodada 2')])).toEqual([]);
+    expect(parse([me, chat('✔ Fulano derrotou Alguem • vaga garantida: Rodada 2'), chat('✔ Outro derrotou Fulano • vaga garantida: Rodada 3')])).toEqual([{ type: 'match', won: true }, { type: 'match', won: false }]);
+  });
   it('conversa de jogador nunca vira acontecimento', () => {
     expect(parse([chat('  NEXUS  Fulano: + 50.0 XP (Captura)'), chat('<Fulano> Combo de Mew começou.'), chat('Fulano: ★ O Mew é seu!'), chat('\\nGTS • Ralts Nv. 1\\nBeltrano listou por $ 500\\n')])).toEqual([]);
   });
@@ -59,7 +64,7 @@ describe('registro do jogo', () => {
 describe('falas', () => {
   const first = () => 0;
   it('batalha: fraqueza certa e quem usar', () => {
-    const s = new Sage(() => 0.99).say({ t: 'battle', p: mon(445), name: 'Garchomp', types: ['dragon', 'ground'], level: 80, ally: { name: 'Mamoswine', move: 'Icicle Crash', min: 120, faster: false }, from: 'team' })!;
+    const s = new Sage(() => 0.99).say({ t: 'battle', p: mon(445), name: 'Garchomp', types: ['dragon', 'ground'], level: 80, ally: { name: 'Mamoswine', move: 'Icicle Crash', min: 120, sure: true } })!;
     expect(s).toContain('Garchomp, nível 80');
     expect(s).toContain('Fraqueza crítica: Gelo.');
     expect(s).toContain('Imune a Elétrico.');
@@ -69,13 +74,28 @@ describe('falas', () => {
     const s = new Sage(first).say({ t: 'battle', p: mon(38), name: 'Ninetales Alola', types: ['ice', 'fairy'], level: 60 })!;
     expect(s).toContain('Leve um casaco.');
   });
-  it('não repete o mesmo adversário a cada leitura', () => {
-    let t = 0;
-    const s = new Sage(first, () => t);
-    expect(s.newFoe('445:80')).toBe(true);
-    t = 60_000; expect(s.newFoe('445:80')).toBe(false);
+  it('comenta adversário novo e troca sua, sem repetir', () => {
+    const s = new Sage(first);
+    expect(s.field('445', '80')).toBe('new');
+    expect(s.field('445', '80')).toBeNull();
+    expect(s.field('445')).toBeNull(); // leitura que perdeu o seu nome
+    expect(s.field('445', '80')).toBeNull();
+    expect(s.field('445', '473')).toBe('swap');
+    expect(s.field('38')).toBe('new');
+    expect(s.field('38', '473')).toBe('late');
     s.battleOver();
-    expect(s.newFoe('445:80')).toBe(true);
+    expect(s.field('38', '473')).toBe('new');
+  });
+  it('diz se o confronto é bom ou ruim, e por quê', () => {
+    const say = (score: number, mine: string[], foe: string[], more = {}) => new Sage(() => 0.99).say({ t: 'battle', p: mon(38), name: 'Ninetales', types: foe as never, level: 60, mine: { name: 'Slowbro', types: mine as never, score, faster: false }, ...more })!;
+    expect(say(80, ['water', 'psychic'], ['fire'])).toMatch(/Slowbro contra Ninetales\. Vantagem clara sua\. Seus golpes de Água são super efetivos\./);
+    expect(say(20, ['grass'], ['fire'])).toMatch(/desvantagem\. Cuidado com os golpes de Fogo\./);
+    const late = say(20, ['grass'], ['fire'], { news: 'late', mine: { name: 'Slowbro', types: ['grass'], score: 20, faster: null, level: 30 } });
+    expect(late).toMatch(/^Slowbro contra/);
+    expect(late).toContain('Ele está 30 níveis acima.');
+    const swap = say(20, ['grass'], ['fire'], { news: 'swap', ally: { name: 'Garchomp', move: '', min: 0, sure: false } });
+    expect(swap).toMatch(/^Troca detectada\. Slowbro contra/);
+    expect(swap).toContain('Se ainda estiver de pé, Garchomp se sai melhor.');
   });
   it('primeira captura lê a Pokédex; as seguintes contam', () => {
     const s = new Sage(first), j = emptyJournal(), e: GameEvent = { type: 'capture', name: 'Eevee', combo: 1 };

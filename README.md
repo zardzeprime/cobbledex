@@ -38,7 +38,8 @@ O painel muda conforme a tela aberta no Cobblemon:
 - **PC ou resumo**: nível, forma, natureza, habilidade e golpes do Pokémon selecionado, se ele já está no seu time ou na Box, e o que trocar para chegar na build sugerida.
 - **Pokémon na mira**: nota competitiva de S a D (pelo que ele vira evoluindo), papel, quantas ameaças comuns ele vence, o que acrescenta ao seu time e o que conferir depois de capturar. IV, natureza e habilidade de um selvagem não são enviados pelo servidor ao seu PC, então nem um mod de cliente mostraria.
 - **Andando pelo mundo**: os 6 do time na lateral, com um botão para guardar todos.
-- **Sábio**: comenta em voz alta batalhas, encontros, capturas e lendários, com dicas calculadas, texto da Pokédex e piadas. Liga em Ajustes, sem IA, internet ou custo. `F4` conta o relatório da sessão.
+- **Sábio**: comenta em voz alta batalhas, encontros, capturas e lendários, com dicas calculadas, texto da Pokédex e piadas. Liga em Ajustes, sem IA, internet ou custo. Na batalha, compara o seu Pokémon (à esquerda) com o do adversário (à direita) e diz quem leva vantagem. `F4` conta o relatório da sessão.
+- **Voz do Sábio**: a do Windows ou a Alex, mais natural. A Alex é baixada uma vez pelos Ajustes (350 MB), roda no próprio PC e usa cerca de 525 MB de memória enquanto fala.
 
 Os outros Pokémon da grade do PC não têm nome na tela, então é preciso selecionar cada um. Pacotes de textura que redesenham essas telas impedem o reconhecimento delas; a batalha continua funcionando pelo texto.
 
@@ -89,7 +90,7 @@ npm run build:sprites
 
 ## Créditos
 
-[Cobblemon](https://cobblemon.com), [Cobbleverse (Lumyverse)](https://www.lumyverse.com/cobbleverse/), [Pokémon Showdown](https://pokemonshowdown.com), [PokéAPI](https://pokeapi.co) e [Tesseract.js](https://github.com/naptha/tesseract.js).
+[Cobblemon](https://cobblemon.com), [Cobbleverse (Lumyverse)](https://www.lumyverse.com/cobbleverse/), [Pokémon Showdown](https://pokemonshowdown.com), [PokéAPI](https://pokeapi.co) e [Tesseract.js](https://github.com/naptha/tesseract.js). Voz Alex: [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), com [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) e [eSpeak NG](https://github.com/espeak-ng/espeak-ng).
 
 Projeto de fã, sem ligação com Nintendo, Creatures, GAME FREAK, Mojang ou Cobblemon.
 
