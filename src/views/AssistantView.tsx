@@ -3,7 +3,7 @@ import { Download, Monitor, ScanEye, SendHorizontal } from 'lucide-react';
 import { factsOf, respond, type Answer } from '../brain/assistant';
 import { desktop, useApp, type DesktopConfig } from '../lib';
 import { BlockView } from './Blocks';
-import { FoePanel, useSpotted } from './Screen';
+import { ReadingPanel, useReading } from './Screen';
 
 interface Msg { id: number; q: string; a?: Answer; llm?: string; err?: string }
 // conversa sobrevive a trocar de tela, mas não fica gravada em disco
@@ -85,20 +85,16 @@ export default function AssistantView() {
 function GetApp() {
   return (
     <div className="block"><Monitor size={22} /><h2>Versão para PC</h2>
-      <p>Instalada no Windows, ela lê a tela quando você aperta F9 e mostra por cima do jogo a fraqueza do adversário e quem do seu time deve entrar.</p>
+      <p>Instalada no Windows, ela lê a tela quando você aperta F9. Em batalha, mostra a fraqueza do adversário e quem deve entrar. Com o PC aberto, guarda o Pokémon na sua Box com natureza, habilidade e golpes.</p>
       <ul className="notes"><li>Não é mod e não mexe no Minecraft</li><li>As imagens da tela não saem do PC</li></ul>
       <a className="btn primary" href={RELEASES} target="_blank" rel="noreferrer"><Download size={16} />Baixar para Windows</a></div>
   );
 }
 
 function ScreenSide({ cfg, scan }: { cfg: DesktopConfig | null; scan: ReturnType<typeof useApp>['lastScan'] }) {
-  const spotted = useSpotted(scan);
-  const { go, addToBox, toast } = useApp();
+  const state = useReading(scan);
+  const { go, toast } = useApp();
   const [busy, setBusy] = useState(false);
-  const [sel, setSel] = useState<number | null>(null);
-  useEffect(() => setSel(null), [scan]);
-  const foe = spotted.find((s) => s.id === sel) || spotted.find((s) => s.side === 'foe') || spotted[0];
-  const allies = spotted.filter((s) => s.side === 'ally');
   const run = async () => { setBusy(true); try { await desktop!.scan(); } finally { setBusy(false); } };
   return (
     <div className="block">
@@ -106,10 +102,8 @@ function ScreenSide({ cfg, scan }: { cfg: DesktopConfig | null; scan: ReturnType
       <button type="button" className="btn primary" disabled={busy} onClick={() => void run()}><ScanEye size={16} />{busy ? 'Lendo…' : 'Ler a tela agora'}</button>
       <p className="muted small">No jogo, aperte <kbd>{cfg?.hotkeyScan || 'F9'}</kbd> para ler e <kbd>{cfg?.hotkeyOverlay || 'F10'}</kbd> para mostrar ou esconder o painel por cima do jogo.</p>
       {scan?.error && <p className="bad">{scan.error}</p>}
-      {scan && !scan.error && !spotted.length && <p>Não achei nenhum Pokémon na tela. Abra uma batalha com o nome do adversário visível e leia de novo.</p>}
-      {spotted.length > 1 && <div className="row wrap">{spotted.slice(0, 8).map((s) => <button key={`${s.id}${s.side}`} type="button" className="chip" aria-pressed={foe?.id === s.id} onClick={() => setSel(s.id)}>{s.name}</button>)}</div>}
-      {foe && <FoePanel s={foe} compact />}
-      {allies.length > 0 && <button type="button" className="btn small" onClick={() => toast(`${allies.filter((a) => addToBox(a.id, 'base', a.level || undefined)).length} novos na Box`)}>Pôr {allies.map((a) => a.name).join(', ')} na Box</button>}
+      {scan && !scan.error && state.reading && !state.mon && <p>Não achei nenhum Pokémon na tela. Deixe o nome dele visível e leia de novo.</p>}
+      <ReadingPanel state={state} say={toast} />
     </div>
   );
 }

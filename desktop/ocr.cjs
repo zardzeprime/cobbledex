@@ -1,5 +1,6 @@
 // Leitura de texto da tela. Sem dependência do Electron, para poder testar em Node puro.
 const path = require('node:path');
+const { findScene, findParty, typesOf, colors, battleColors } = require('./scene.cjs');
 
 const IDLE_MS = 45_000; // sem uso, o motor sai da memória
 let worker = null;
@@ -186,13 +187,134 @@ async function readRegion(img, region, scale, lineBase, gray = false, dark = fal
   return words;
 }
 
+/** Onde fica cada texto nas telas do Cobblemon, em unidades da interface: [campo, x, y, largura, altura da linha]. */
+const PC = [['name', 11, 10.5, 58, 11], ['nature', 9, 135.5, 63, 7], ['ability', 9, 152.5, 63, 7], ...[0, 1, 2, 3].map((i) => ['move', 9, 169 + 7 * i, 63, 7])];
+const SUMMARY = [['name', 11, 13.5, 58, 11], ['species', 129, 30, 80, 12], ['nature', 129, 75, 80, 12], ['ability', 129, 90, 80, 12], ...[0, 1, 2, 3].map((i) => ['move', 118, 19 + 25 * i, 79, 11])];
+
+/**
+ * Empilha pedaços da tela numa página só, um por linha e com letras do mesmo tamanho: uma leitura
+ * curta no lugar de várias. Devolve o texto de cada pedaço.
+ */
+async function readLines(img, scene, items) {
+  const { g, x: ox, y: oy } = scene, parts = [], tall = 52;
+  let W = 0;
+  for (const [field, x, y, w, h, bright = 185] of items) {
+    const r = { x: (ox + x * g) / img.width, y: (oy + y * g) / img.height, w: (w * g) / img.width, h: (h * g) / img.height };
+    if (r.x < 0 || r.y < 0 || r.x + r.w > 1 || r.y + r.h > 1) continue;
+    const p = prepare(img.data, img.width, img.height, r, tall / (h * g), bright);
+    parts.push({ field, ...p });
+    W = Math.max(W, p.W);
+  }
+  if (!parts.length) return [];
+  W += 40;
+  const gap = 14, H = parts.reduce((n, p) => n + p.H + gap, gap);
+  const head = Buffer.from(`P5\n${W} ${H}\n255\n`), page = Buffer.alloc(head.length + W * H, 255);
+  head.copy(page);
+  let y = gap;
+  for (const p of parts) {
+    const from = p.pgm.length - p.W * p.H;
+    for (let r = 0; r < p.H; r++) p.pgm.copy(page, head.length + (y + r) * W + 20, from + r * p.W, from + (r + 1) * p.W);
+    p.top = y;
+    y += p.H + gap;
+  }
+  const w = await getWorker();
+  await w.setParameters({ tessedit_pageseg_mode: '6' });
+  const { data } = await w.recognize(page, {}, { text: false, blocks: true });
+  const out = parts.map((p) => ({ field: p.field, text: '', conf: 0 }));
+  for (const b of data.blocks || []) for (const q of b.paragraphs) for (const l of q.lines) for (const t of l.words) {
+    const mid = (t.bbox.y0 + t.bbox.y1) / 2, i = parts.findIndex((p) => mid >= p.top - gap / 2 && mid < p.top + p.H + gap / 2);
+    if (i >= 0) { out[i].text += `${out[i].text ? ' ' : ''}${t.text}`; out[i].conf = Math.max(out[i].conf, Math.round(t.confidence)); }
+  }
+  return out;
+}
+
+/** PC ou resumo: um Pokémon só, com tudo que a tela mostra dele. */
+async function readPanel(img, scene) {
+  const pc = scene.kind === 'pc', { g, x, y } = scene;
+  const fine = pc ? PC.filter((c) => c[4] === 7).map(([field, x0, y0, width]) => ({ field, ...smallText(img, scene, x0 + 1, y0 + 1.5, width - 2) })) : [];
+  // letra sem desenho conhecido (acentos, outra fonte): o leitor comum também tenta, e vale o que ele achar
+  const weak = (k) => fine[k].score > 0 && fine[k].score <= 0.65;
+  const rest = pc ? PC.filter((c) => c[4] !== 7 || weak(PC.indexOf(c) - 1)) : SUMMARY;
+  const read = await readLines(img, scene, rest), small = pc ? read.slice(1) : [];
+  const lines = pc ? [read[0], ...fine.map((f, k) => (weak(k) && small[rest.indexOf(PC[k + 1]) - 1]?.text ? small[rest.indexOf(PC[k + 1]) - 1] : f))].filter(Boolean) : read;
+  const text = (f) => lines.filter((l) => l.field === f && l.text).map((l) => l.text);
+  const lvY = pc ? 1.5 : 4.5, r = { x: (x + 5 * g) / img.width, y: (y + (lvY + 0.5) * g) / img.height, w: (28 * g) / img.width, h: (8.5 * g) / img.height };
+  const { lum, w, h } = prepare(img.data, img.width, img.height, r, 1);
+  return {
+    kind: scene.kind, name: text('name')[0] || '', species: text('species')[0] || '', level: levelAt(lum, w, h, 0, 0, h - 1, 185),
+    nature: text('nature')[0] || '', ability: text('ability')[0] || '', moves: text('move'), types: typesOf(img, scene),
+    colors: colors(img, x + 7 * g, y + (pc ? 28 : 33) * g, 64 * g, pc ? 'backPc' : 'backSummary')
+  };
+}
+
+// Letras 5×7 da fonte comum do jogo, tiradas da fonte "typeface-minecraft" (Alex Gabites, licença MIT).
+// Cada letra é uma lista de colunas; o bit 2 é o topo das maiúsculas e o bit 8 a linha de base.
+const GLYPHS = Object.entries(require('./glyphs.json')).map(([ch, cols]) => ({ ch, cols }));
+const ones = (n) => { let c = 0; for (; n; n &= n - 1) c++; return c; };
+
+/**
+ * Lê texto miúdo (meia escala) comparando com o desenho das letras. A interface diz onde está cada
+ * pixel da fonte, então não há o que adivinhar. Devolve { text, score }.
+ */
+function smallText(img, { g, x: ox, y: oy }, x, top, width) {
+  const n = Math.round(width * 2);
+  let best = { text: '', score: 0 };
+  // captura reduzida (4K) borra a letra: com o limiar mais baixo ela volta a fechar
+  for (const bright of [190, 160, 135]) for (const px of [0, 0.25, 0.5, 0.75]) for (const py of [0, 0.5, -0.5, 1, -1]) {
+    const cols = [];
+    for (let c = 0; c < n; c++) {
+      let m = 0;
+      const sx = Math.floor(ox + (x + (c + px + 0.5) / 2) * g);
+      for (let r = 1; r < 10; r++) {
+        const sy = Math.floor(oy + (top + (r - 2 + py + 0.5) / 2) * g), p = (sy * img.width + sx) * 4;
+        if (sx >= 0 && sy >= 0 && sx < img.width && sy < img.height && Math.min(img.data[p], img.data[p + 1], img.data[p + 2]) >= bright) m |= 1 << r;
+      }
+      cols.push(m);
+    }
+    let text = '', bad = 0, all = 0, gap = 9;
+    for (let c = 0; c < n;) {
+      if (!cols[c]) { c++; gap++; continue; }
+      let e = c;
+      while (e < n && cols[e]) e++;
+      if (text && gap > 2) text += ' ';
+      let hit = null;
+      for (const q of GLYPHS) {
+        if (q.cols.length !== e - c) continue;
+        const d = q.cols.reduce((a, v, k) => a + ones(v ^ cols[c + k]), 0);
+        if (!hit || d < hit.d) hit = { d, ch: q.ch };
+      }
+      const size = cols.slice(c, e).reduce((a, v) => a + ones(v), 0);
+      all += size;
+      bad += hit ? Math.min(size, hit.d) : size;
+      if (hit && hit.d <= size * 0.4) text += hit.ch;
+      c = e;
+      gap = 0;
+    }
+    const score = all > 6 ? 1 - bad / all : 0;
+    if (score > best.score + 0.01) best = { text, score };
+  }
+  return best;
+}
+
+/** Os 6 do time na lateral da tela. */
+async function readParty(img, scene) {
+  const names = scene.slots.map(({ i, dx }) => smallText(img, scene, dx + 2.25, 34 * i + 25, 40));
+  // fonte trocada por pacote de recursos ou "forçar Unicode": cai no leitor comum
+  const weak = scene.slots.filter((_, k) => names[k].score < 0.7);
+  const lines = weak.length ? await readLines(img, scene, weak.map(({ i, dx }) => [`n${i}`, dx + 1.5, 34 * i + 24, 39, 6])) : [];
+  const level = ({ i, dx }) => { const r = smallText(img, scene, dx + 1, 34 * i + 18, 11.5), v = Number(r.text.replace(/[oO]/g, '0').replace(/[lI]/g, '1')); return r.score > 0.8 && v >= 1 && v <= 100 ? v : null; };
+  return { kind: 'party', party: scene.slots.map((s, k) => ({ name: lines.find((l) => l.field === `n${s.i}`)?.text || names[k].text, level: level(s) })) };
+}
+
 const hasBattle = (words) => words.some((w) => /^[nl][vyu]/i.test(w.text));
 
 /**
  * img: { data: BGRA, width, height }.
  * Lê primeiro os cantos da batalha; só varre a tela inteira se não achar nada e for pedido manual.
  */
-function read(img, { auto = false, generic = false } = {}) {
+function read(img, opts) { return readAll(img, opts).then((r) => r.words); }
+/** Como `read`, mas diz também em que tela o jogo está e o que há nela. */
+function readAll(img, { auto = false, generic = false } = {}) {
   const job = queue.then(async () => {
     clearTimeout(idle);
     const scale = Math.max(1, Math.min(3, 2160 / img.height));
@@ -202,15 +324,25 @@ function read(img, { auto = false, generic = false } = {}) {
       if (generic) {
         const k = Math.max(1, Math.min(2, 1440 / img.height));
         const w = await readRegion(img, FULL, k, 0, true);
-        return hasBattle(w) ? w : w.concat(await readRegion(img, FULL, k, 5000, true, true));
+        return { words: hasBattle(w) ? w : w.concat(await readRegion(img, FULL, k, 5000, true, true)), scene: null };
       }
+      const panel = findScene(img);
+      if (panel) return { words: [], scene: await readPanel(img, panel) };
       let words = await readRegion(img, FOE, scale, 0);
       // fundo muito poluído: tenta só a faixa onde fica a primeira placa
       if (!hasBattle(words)) words = await readRegion(img, { ...FOE, h: 0.14 }, scale, 500);
-      if (auto && !hasBattle(words)) return [];
+      if (auto && !hasBattle(words)) return { words: [], scene: null };
       words = words.concat(await readRegion(img, ALLY, scale, 1000));
-      if (!auto && !hasBattle(words)) words = await readRegion(img, FULL, Math.min(scale, 2), 2000);
-      return words;
+      const lvs = words.filter((w) => /^[nl][vyu]/i.test(w.text));
+      if (lvs.length) {
+        const first = (foe) => lvs.filter((w) => (w.x > 0.5) === foe).sort((a, b) => a.y - b.y)[0];
+        const [f, a] = [first(true), first(false)];
+        return { words, scene: { kind: 'battle', foe: (f && battleColors(img, f, true)) || null, ally: (a && battleColors(img, a, false)) || null } };
+      }
+      // fora de batalha: o nome de um selvagem pode estar na tela, e o seu time fica na lateral
+      words = await readRegion(img, FULL, Math.min(scale, 2), 2000);
+      const side = findParty(img);
+      return { words, scene: side ? await readParty(img, side) : null };
     };
     try {
       return await Promise.race([work(), limit]);
@@ -227,4 +359,4 @@ function read(img, { auto = false, generic = false } = {}) {
   return job;
 }
 
-module.exports = { read, prepare, release, hasBattle };
+module.exports = { read, readAll, prepare, release, hasBattle };

@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { RawScene } from './brain/reading';
 import type { BrainDb } from './brain/builds';
 import type { DropItem } from './brain/assistant';
 import type { Fighter } from './brain/battle';
@@ -40,7 +41,9 @@ export function save(key: string, value: unknown): void {
 }
 
 /* ---------- box e times ---------- */
-export interface Owned { uid: string; pokemonId: number; form: string; level?: number }
+/** O que a leitura da tela (ou a pessoa) sabe do próprio Pokémon */
+export interface OwnSet { nature?: string; ability?: string; moves?: string[] }
+export interface Owned { uid: string; pokemonId: number; form: string; level?: number; own?: OwnSet }
 /** Mantém o formato salvo pela versão 3, com os campos novos opcionais. */
 export interface Slot {
   uid: string;
@@ -83,10 +86,14 @@ export function parseRoute(): Route {
 
 /* ---------- ponte com o app de PC (desktop/preload.cjs) ---------- */
 export interface ScanWord { text: string; conf: number; x: number; y: number; w: number; h: number; line: number }
-export interface ScanResult { words: ScanWord[]; ms: number; at: number; auto: boolean; error?: string }
+export interface ScanResult { words: ScanWord[]; ms: number; at: number; auto: boolean; error?: string; scene?: RawScene | null }
 export interface DesktopConfig {
   hotkeyScan: string;
   hotkeyOverlay: string;
+  /** guarda na Box o que foi lido */
+  hotkeySave: string;
+  /** passa para o próximo Pokémon ou forma */
+  hotkeyNext: string;
   auto: boolean;
   autoSeconds: number;
   display: string;
@@ -101,6 +108,7 @@ export interface DesktopApi {
   version: string;
   scan(): Promise<ScanResult>;
   onScan(cb: (r: ScanResult) => void): () => void;
+  onCommand(cb: (c: 'save' | 'next') => void): () => void;
   onStatus(cb: (s: string) => void): () => void;
   getConfig(): Promise<DesktopConfig>;
   setConfig(c: Partial<DesktopConfig>): Promise<{ config: DesktopConfig; failedKeys: string[] }>;
@@ -134,7 +142,7 @@ export interface App {
   toggleFav(id: number): void;
   box: Owned[];
   setBox(f: (b: Owned[]) => Owned[]): void;
-  addToBox(id: number, form?: string, level?: number): boolean;
+  addToBox(id: number, form?: string, level?: number, own?: OwnSet): boolean;
   teams: Team[];
   team: Team;
   setTeams(t: Team[], activeId?: string): void;

@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('cobble', {
     void ipcRenderer.invoke('last-scan').then((r) => r && cb(r)); // janela aberta depois da leitura
     return on('scan', cb);
   },
+  onCommand: (cb) => on('command', cb),
   onStatus: (cb) => on('status', cb),
   getConfig: () => ipcRenderer.invoke('config'),
   setConfig: (c) => ipcRenderer.invoke('set-config', c),

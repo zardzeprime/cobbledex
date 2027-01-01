@@ -57,7 +57,7 @@ export function matchName(text: string, idx: NameIndex): { p: DexIndexItem; conf
 const LEVEL = /^(?:n[vyu]|l[vyu]|niv|nivel|level|lvl)\.?:?(\d{1,3})?$/i;
 // O OCR confunde dígitos da fonte do Minecraft com letras parecidas.
 const digits = (s: string) => {
-  const d = s.replace(/[oOQD]/g, '0').replace(/[lI|i]/g, '1').replace(/[sS]/g, '5').replace(/B/g, '8').replace(/[zZ]/g, '2').replace(/[^0-9]/g, '');
+  const d = s.replace(/[oOQD]/g, '0').replace(/[lI|i]/g, '1').replace(/[sS]/g, '5').replace(/G/g, '6').replace(/B/g, '8').replace(/[zZ]/g, '2').replace(/[^0-9]/g, '');
   const n = Number(d);
   return d && n >= 1 && n <= 100 ? n : null;
 };

@@ -114,9 +114,14 @@ export default function App() {
       setSettings: (p) => setS((s) => ({ ...s, ...p })),
       setGame: (id) => { save('settings:v4', { ...settings, game: id }); window.location.assign(route.slug ? '/' : window.location.pathname); },
       toggleFav: (id) => setFavs((f) => { const n = f.includes(id) ? f.filter((x) => x !== id) : [...f, id]; save('favorites', n); return n; }),
-      addToBox: (id, form = 'base', level) => {
-        if (boxRef.current.some((b) => b.pokemonId === id && b.form === form)) return false;
-        setBox((b) => [...b, { uid: uid(), pokemonId: id, form, level }]);
+      addToBox: (id, form = 'base', level, own) => {
+        const had = boxRef.current.find((b) => b.pokemonId === id && b.form === form);
+        if (had) {
+          // já tem: aproveita para atualizar nível, natureza e golpes
+          if (level || own) setBox((b) => b.map((x) => (x === had ? { ...x, level: level || x.level, own: own ? { ...x.own, ...own } : x.own } : x)));
+          return false;
+        }
+        setBox((b) => [...b, { uid: uid(), pokemonId: id, form, level, own }]);
         return true;
       },
       setTeams: writeTeams,

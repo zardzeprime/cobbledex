@@ -25,7 +25,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 if (!app.requestSingleInstanceLock()) app.quit();
 
 /* ---------- configuração ---------- */
-const DEFAULTS = { hotkeyScan: 'F9', hotkeyOverlay: 'F10', auto: false, autoSeconds: 4, display: '', overlay: false, startup: false, llm: false, llmModel: '', generic: false, overlayPos: null };
+const DEFAULTS = { hotkeyScan: 'F9', hotkeyOverlay: 'F10', hotkeySave: 'F7', hotkeyNext: 'F8', auto: false, autoSeconds: 4, display: '', overlay: false, startup: false, llm: false, llmModel: '', generic: false, overlayPos: null };
 const CONFIG = () => path.join(app.getPath('userData'), 'config.json');
 let config = { ...DEFAULTS };
 function loadConfig() {
@@ -37,7 +37,7 @@ function saveConfig() {
 /** Aceita só chaves conhecidas, com o tipo certo. */
 function cleanConfig(c) {
   const out = {};
-  for (const k of ['hotkeyScan', 'hotkeyOverlay', 'display', 'llmModel']) if (typeof c?.[k] === 'string' && c[k].length < 120) out[k] = c[k];
+  for (const k of ['hotkeyScan', 'hotkeyOverlay', 'hotkeySave', 'hotkeyNext', 'display', 'llmModel']) if (typeof c?.[k] === 'string' && c[k].length < 120) out[k] = c[k];
   for (const k of ['auto', 'startup', 'llm', 'generic']) if (typeof c?.[k] === 'boolean') out[k] = c[k];
   if (Number.isFinite(c?.autoSeconds)) out.autoSeconds = Math.max(2, Math.min(30, Math.round(c.autoSeconds)));
   return out;
@@ -138,9 +138,11 @@ function scan(auto = false) {
     try {
       const shot = await capture();
       if (!shot) throw new Error('sem-captura');
-      const words = await ocr.read(toBitmap(shot), { auto, generic: config.generic });
-      const result = { words, ms: Date.now() - t, at: Date.now(), auto };
-      if (!auto || words.length) { lastScan = result; broadcast('scan', result); }
+      const { width } = shot.image.getSize();
+      const shrink = width / (shot.display.size.width * shot.display.scaleFactor);
+      const { words, scene } = await ocr.readAll({ ...toBitmap(shot), shrink }, { auto, generic: config.generic });
+      const result = { words, scene, ms: Date.now() - t, at: Date.now(), auto };
+      if (!auto || words.length || scene) { lastScan = result; broadcast('scan', result); }
       return result;
     } catch (e) {
       console.error(e);
@@ -173,8 +175,8 @@ function schedule() {
       if (t && changed(lastTiny, t)) {
         lastTiny = t;
         const r = await scan(true);
-        misses = r.words.length ? 0 : misses + 1;
-        if (r.words.length && !overlay?.isVisible()) showOverlay();
+        misses = r.words.length || r.scene ? 0 : misses + 1;
+        if ((r.words.length || r.scene) && !overlay?.isVisible()) showOverlay();
       }
     } catch (e) { console.error(e); }
     // fora de batalha vai espaçando as leituras, até 4× o intervalo
@@ -189,8 +191,12 @@ function bindKeys() {
   const failed = [];
   const bind = (k, f) => { let ok = false; try { ok = globalShortcut.register(k, f); } catch { /* combinação inválida */ } if (!ok) failed.push(k); };
   bind(config.hotkeyScan, () => { showOverlay(); void scan(); });
-  if (config.hotkeyOverlay === config.hotkeyScan) failed.push(config.hotkeyOverlay);
-  else bind(config.hotkeyOverlay, () => toggleOverlay());
+  const used = new Set([config.hotkeyScan]);
+  const command = (c) => () => { if (overlay?.isVisible()) overlay.webContents.send('command', c); };
+  for (const [k, f] of [[config.hotkeyOverlay, () => toggleOverlay()], [config.hotkeySave, command('save')], [config.hotkeyNext, command('next')]]) {
+    if (used.has(k)) failed.push(k); else bind(k, f);
+    used.add(k);
+  }
   return failed;
 }
 function trayMenu() {
@@ -208,7 +214,7 @@ function applyConfig(patch) {
   const c = cleanConfig(patch);
   const before = config;
   config = { ...config, ...c };
-  if (c.hotkeyScan || c.hotkeyOverlay) failedKeys = bindKeys();
+  if (c.hotkeyScan || c.hotkeyOverlay || c.hotkeySave || c.hotkeyNext) failedKeys = bindKeys();
   if (config.auto !== before.auto || config.autoSeconds !== before.autoSeconds || config.display !== before.display) schedule();
   if (config.startup !== before.startup && app.isPackaged) app.setLoginItemSettings({ openAtLogin: config.startup, args: ['--hidden'] });
   if (Object.keys(c).length) { saveConfig(); trayMenu(); broadcast('config', config); }

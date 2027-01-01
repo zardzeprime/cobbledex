@@ -26,8 +26,18 @@ Baixe em [Releases](https://github.com/zardzeprime/cobbledex/releases/latest).
 
 | Tecla | O que faz |
 | --- | --- |
-| `F9` | Lê a tela e mostra quem usar contra o adversário |
+| `F9` | Lê a tela: batalha, PC, resumo do Pokémon ou o time na lateral |
+| `F8` | Troca de Pokémon ou de forma no painel, sem precisar do mouse |
+| `F7` | Guarda na Box o que foi lido |
 | `F10` | Mostra ou esconde o painel por cima do jogo |
+
+O painel muda conforme a tela aberta no Cobblemon:
+
+- **Batalha**: fraquezas do adversário e quem usar. A forma regional é reconhecida pela cor do retrato; quando não dá para ter certeza, ele pergunta.
+- **PC ou resumo**: nível, forma, natureza, habilidade e golpes do Pokémon selecionado, se ele já está no seu time ou na Box, e o que trocar para chegar na build sugerida.
+- **Andando pelo mundo**: os 6 do time na lateral, com um botão para guardar todos.
+
+Os outros Pokémon da grade do PC não têm nome na tela, então é preciso selecionar cada um. Pacotes de textura que redesenham essas telas impedem o reconhecimento delas; a batalha continua funcionando pelo texto.
 
 - **Não é mod.** Só olha a imagem da tela, como um print. Não abre nem altera o Minecraft, e a imagem não sai do PC.
 - **Use o jogo em janela maximizada ou sem borda.** Em tela cheia exclusiva o painel não aparece por cima.
