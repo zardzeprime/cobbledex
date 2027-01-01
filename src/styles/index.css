@@ -239,3 +239,27 @@ table { border-collapse: collapse; width: 100%; font-size: 14px; } th { text-ali
   .boxgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .boxcell-main small { min-height: 0; } .boxcell-main { padding-bottom: 2px; } .boxcell-act { position: static; opacity: 1; background: none; } .ai-main { min-height: calc(100dvh - 90px); } .ai-in { bottom: calc(60px + env(safe-area-inset-bottom)); padding-bottom: 12px; } .ai-hi { padding-top: 3vh; } .ai-in .chip { white-space: nowrap; } .ai-in .row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .ai-in .chip { flex: none; } .toast { bottom: 84px; width: max-content; max-width: 92vw; } .evo-w { width: 110px; } .hits li { grid-template-columns: minmax(0, 1fr) auto; } .hitbar { grid-row: 2; grid-column: 1 / -1; } .crumbs .btn { padding: 0 8px; } .ivs { grid-template-columns: 1fr; } input, select { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+/* jogo escolhido */
+.gamepick { display: grid; gap: 3px; margin: 0 0 8px; }
+.gamepick span { font-size: 11px; color: var(--muted); padding-left: 2px; }
+.gamepick select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.monopick { display: inline-flex; align-items: center; gap: 8px; }
+.monopick span { font-size: 13px; color: var(--muted); }
+.teamgo { margin-top: 12px; }
+.teamgo:empty { display: none; }
+
+/* como o time joga */
+.readteam { display: grid; gap: 22px; }
+.readteam h3 { margin: 0 0 8px; }
+.readteam ul { list-style: none; margin: 0; padding: 0; }
+.readteam p { margin: 3px 0 0; max-width: 68ch; line-height: 1.45; }
+.readteam .why { display: grid; gap: 14px 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.readteam .why li, .readteam .combos li, .readteam .weaks li { display: flex; gap: 12px; align-items: flex-start; }
+.readteam .why small { display: block; color: var(--muted); }
+.readteam .combos, .readteam .weaks { display: grid; gap: 14px; }
+.readteam .pair { display: inline-flex; flex: none; width: 76px; }
+.readteam .pair .sprite + .sprite { margin-left: -4px; }
+.readteam .weaks .type { flex: none; min-width: 76px; justify-content: center; }
+.readteam .notes li { margin: 0 0 4px; }
+@media (max-width: 1180px) { .gamepick { display: none; } }

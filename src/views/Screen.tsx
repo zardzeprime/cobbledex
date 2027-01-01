@@ -3,6 +3,7 @@ import { buildNameIndex, spotPokemon, type Spotted } from '../brain/screen';
 import { findCounters, memberFor, prefilterVs, type Counter, type Pick } from '../brain/team';
 import type { Fighter } from '../brain/battle';
 import { computeDefenseMatchups } from '../data/typesChart';
+import { isCobblemon } from '../data/game';
 import { useApp, type ScanResult } from '../lib';
 import { Sprite, TypeChip } from '../ui';
 import { CounterList } from './Blocks';
@@ -10,7 +11,7 @@ import { CounterList } from './Blocks';
 export function useSpotted(scan: ScanResult | null): Spotted[] {
   const { dex } = useApp();
   const idx = useMemo(() => buildNameIndex(dex), [dex]);
-  return useMemo(() => (scan ? spotPokemon(scan.words, idx) : []), [scan, idx]);
+  return useMemo(() => (scan ? spotPokemon(scan.words, idx, isCobblemon) : []), [scan, idx]);
 }
 
 interface Advice { foe: Fighter; list: Counter[]; from: 'team' | 'box' | 'dex' }

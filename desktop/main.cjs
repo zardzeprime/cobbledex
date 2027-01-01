@@ -2,6 +2,7 @@
 // Só lê imagem da tela. Não abre, altera nem conversa com o Minecraft.
 const { app, BrowserWindow, Menu, Tray, desktopCapturer, globalShortcut, ipcMain, nativeImage, net, protocol, screen, shell } = require('electron');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const ocr = require('./ocr.cjs');
@@ -12,7 +13,11 @@ const OLLAMA = 'http://127.0.0.1:11434';
 
 // O jogo precisa mais da placa de vídeo do que este app.
 app.disableHardwareAcceleration();
-app.commandLine.appendSwitch('renderer-process-limit', '2');
+app.commandLine.appendSwitch('renderer-process-limit', '1');
+app.commandLine.appendSwitch('process-per-site'); // app e painel dividem o mesmo processo
+app.commandLine.appendSwitch('in-process-gpu'); // sem um processo só para a GPU
+app.commandLine.appendSwitch('js-flags', '--optimize-for-size');
+try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* sem permissão: segue normal */ } // o jogo vem primeiro
 // nada de baixar componentes do Chromium por conta própria
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-background-networking');
@@ -20,7 +25,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 if (!app.requestSingleInstanceLock()) app.quit();
 
 /* ---------- configuração ---------- */
-const DEFAULTS = { hotkeyScan: 'F9', hotkeyOverlay: 'F10', auto: false, autoSeconds: 4, display: '', overlay: false, startup: false, llm: false, llmModel: '', overlayPos: null };
+const DEFAULTS = { hotkeyScan: 'F9', hotkeyOverlay: 'F10', auto: false, autoSeconds: 4, display: '', overlay: false, startup: false, llm: false, llmModel: '', generic: false, overlayPos: null };
 const CONFIG = () => path.join(app.getPath('userData'), 'config.json');
 let config = { ...DEFAULTS };
 function loadConfig() {
@@ -33,7 +38,7 @@ function saveConfig() {
 function cleanConfig(c) {
   const out = {};
   for (const k of ['hotkeyScan', 'hotkeyOverlay', 'display', 'llmModel']) if (typeof c?.[k] === 'string' && c[k].length < 120) out[k] = c[k];
-  for (const k of ['auto', 'startup', 'llm']) if (typeof c?.[k] === 'boolean') out[k] = c[k];
+  for (const k of ['auto', 'startup', 'llm', 'generic']) if (typeof c?.[k] === 'boolean') out[k] = c[k];
   if (Number.isFinite(c?.autoSeconds)) out.autoSeconds = Math.max(2, Math.min(30, Math.round(c.autoSeconds)));
   return out;
 }
@@ -133,7 +138,7 @@ function scan(auto = false) {
     try {
       const shot = await capture();
       if (!shot) throw new Error('sem-captura');
-      const words = await ocr.read(toBitmap(shot), { auto });
+      const words = await ocr.read(toBitmap(shot), { auto, generic: config.generic });
       const result = { words, ms: Date.now() - t, at: Date.now(), auto };
       if (!auto || words.length) { lastScan = result; broadcast('scan', result); }
       return result;
@@ -151,6 +156,8 @@ let timer = null, lastTiny = null, misses = 0;
 /** Miniatura do canto onde fica a placa do adversário. */
 function tiny(image) {
   const { width, height } = image.getSize();
+  // fora do Cobblemon não há lugar fixo para a placa: compara a tela toda
+  if (config.generic) return image.resize({ width: 64, height: 36, quality: 'good' }).toBitmap();
   return image.crop({ x: Math.floor(width * 0.72), y: 0, width: Math.floor(width * 0.28), height: Math.floor(height * 0.16) }).resize({ width: 48, height: 16, quality: 'good' }).toBitmap();
 }
 const changed = (a, b) => { if (!a || a.length !== b.length) return true; let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / a.length > 6; };
@@ -171,7 +178,7 @@ function schedule() {
       }
     } catch (e) { console.error(e); }
     // fora de batalha vai espaçando as leituras, até 4× o intervalo
-    if (config.auto) timer = setTimeout(loop, config.autoSeconds * 1000 * (1 + Math.min(3, misses / 4)));
+    if (config.auto) timer = setTimeout(loop, config.autoSeconds * (config.generic ? 2000 : 1000) * (1 + Math.min(3, misses / 4)));
   };
   timer = setTimeout(loop, 500);
 }

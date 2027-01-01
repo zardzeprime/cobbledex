@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { loadPokemonDetail } from '../data/dataStore';
 import { HELD_ITEMS_CATALOG, resolveHeldItem } from '../data/itemsCatalog';
+import { game, itemExists } from '../data/game';
 import { ALL_TYPES } from '../data/typesChart';
 import { NATURES, STAT_LABELS, calcStat, getBuilds, learnset, natureText, variantOf, type Build, type Six } from '../brain/builds';
 import { abilityName, moveName, useApp } from '../lib';
@@ -77,7 +78,7 @@ export function SetEditor({ p, set, onChange }: { p: PokemonDetail; set: EditSet
   const up = (x: Partial<EditSet>) => onChange({ ...set, ...x });
   const item = set.itemId ? resolveHeldItem(set.itemId) : null;
   const stone = builds.find((b) => /ite( [XYZ])?$/.test(b.item))?.item;
-  const items = [...new Set([...(stone ? [stone] : []), ...(item ? [item.enName] : []), ...HELD_ITEMS_CATALOG.map((i) => i.enName)])];
+  const items = [...new Set([...(stone ? [stone] : []), ...(item ? [item.enName] : []), ...HELD_ITEMS_CATALOG.map((i) => i.enName).filter(itemExists)])];
   return (
     <div className="seted">
       <div className="seted-h">
@@ -96,7 +97,7 @@ export function SetEditor({ p, set, onChange }: { p: PokemonDetail; set: EditSet
         <label className="field"><span>Ability</span><select value={set.abilityId} onChange={(e) => up({ abilityId: e.target.value })}>{!v.abilities.some((a) => a.id === set.abilityId) && <option value={set.abilityId}>Escolher</option>}{v.abilities.filter((a, i, l) => l.findIndex((x) => x.id === a.id) === i).map((a) => <option key={a.id} value={a.id}>{abilityName(db, a.id, settings.lang)}{a.hidden ? ' (oculta)' : ''}</option>)}</select></label>
         <label className="field"><span>Item</span><select value={item?.enName || ''} onChange={(e) => up({ itemId: e.target.value })}><option value="">Nenhum</option>{items.map((n) => <option key={n} value={n}>{settings.lang === 'en' ? n : resolveHeldItem(n).ptName}</option>)}</select></label>
         <label className="field"><span>Nature</span><select value={set.nature} onChange={(e) => up({ nature: e.target.value })}>{Object.keys(NATURES).sort().map((n) => <option key={n} value={n}>{n} ({natureText(n)})</option>)}</select></label>
-        <label className="field"><span>Tera</span><select value={set.tera || ''} onChange={(e) => up({ tera: (e.target.value || null) as PokemonType | null })}><option value="">Nenhum</option>{ALL_TYPES.map((t) => <option key={t} value={t}>{t[0].toUpperCase() + t.slice(1)}</option>)}</select></label>
+        {game.tera && <label className="field"><span>Tera</span><select value={set.tera || ''} onChange={(e) => up({ tera: (e.target.value || null) as PokemonType | null })}><option value="">Nenhum</option>{ALL_TYPES.map((t) => <option key={t} value={t}>{t[0].toUpperCase() + t.slice(1)}</option>)}</select></label>}
       </div>
       {(db.abilities[set.abilityId] || item) && <p className="muted small">{db.abilities[set.abilityId]?.[1]} {item && <><b>{settings.lang === 'en' ? item.enName : item.ptName}:</b> {item.effectPt}</>}</p>}
       <EvEditor v={v} evs={set.evs} level={set.level} nature={set.nature} onChange={(evs) => up({ evs })} />

@@ -1,5 +1,6 @@
 import type { ActiveVariant, MovesDatabase, AbilitiesDatabase, PokemonDetail, PokemonType } from '../types/pokemon';
 import { ALL_TYPES, TYPE_META, computeDefenseMatchups, getAttackMultiplier } from '../data/typesChart';
+import { game, itemExists } from '../data/game';
 import { buildVariantsList } from '../utils/variantHelpers';
 
 export type Six = [number, number, number, number, number, number];
@@ -257,7 +258,7 @@ const SIGNATURE: Record<string, string> = {
   ogerponwellspring: 'Wellspring Mask', ogerponhearthflame: 'Hearthflame Mask', ogerponcornerstone: 'Cornerstone Mask', latias: 'Soul Dew', latios: 'Soul Dew', necrozmaultra: 'Ultranecrozium Z'
 };
 
-function pickItem(p: PokemonDetail, v: ActiveVariant, ability: string, mvs: string[], style: Style, db: BrainDb): [string, string[], string] {
+function bestItem(p: PokemonDetail, v: ActiveVariant, ability: string, mvs: string[], style: Style, db: BrainDb): [string, string[], string] {
   const key = toId(v.showdownSlug);
   const has = (...ids: string[]) => ids.some((m) => mvs.includes(m));
   const cat = (c: string) => mvs.filter((m) => db.moves[m]?.[2] === c).length;
@@ -292,6 +293,17 @@ function pickItem(p: PokemonDetail, v: ActiveVariant, ability: string, mvs: stri
   if (style.support && !style.bulky) return ['Focus Sash', ['Heavy-Duty Boots'], 'Garante ao menos uma ação antes de cair.'];
   if (rock >= 2) return ['Heavy-Duty Boots', ['Leftovers'], 'Entra e sai sem levar dano de Stealth Rock.'];
   return ['Leftovers', ['Rocky Helmet'], 'Cura 6,25% por turno e prolonga a luta.'];
+}
+
+/** O item ideal, ou o melhor substituto que exista no jogo escolhido. */
+function pickItem(p: PokemonDetail, v: ActiveVariant, ability: string, mvs: string[], style: Style, db: BrainDb): [string, string[], string] {
+  const [item, alts, why] = bestItem(p, v, ability, mvs, style, db);
+  const ok = alts.filter(itemExists);
+  if (itemExists(item)) return [item, ok, why];
+  const dmg = mvs.filter((m) => db.moves[m]?.[2] !== 'T');
+  const choice = dmg.length === mvs.length ? [dmg.filter((m) => db.moves[m][2] === 'P').length >= 2 ? 'Choice Band' : 'Choice Specs'] : [];
+  const list = [...ok, ...choice, 'Life Orb', 'Leftovers'].filter(itemExists);
+  return [list[0], list.slice(1, 3), ITEM_WHY[list[0]] || 'Melhor opção disponível neste jogo.'];
 }
 
 function pickSpread(v: ActiveVariant, ability: string, mvs: string[], style: Style, db: BrainDb): [string, Six] {
@@ -388,12 +400,12 @@ export function getBuilds(p: PokemonDetail, v: ActiveVariant, db: BrainDb, opts:
     if (mvs.length < 4) mvs = [...mvs, ...pickMoves(autoPool, v, ability, style, db).filter((m) => !mvs.includes(m))].slice(0, 4);
     const [autoItem, alts, why] = pickItem(p, v, ability, mvs, style, db);
     const forced = db.sets.stones[key];
-    const item = forced || r.i?.[0] || autoItem;
+    const item = forced || r.i?.find((x) => x && itemExists(x)) || autoItem;
     const [nat, evs] = r.n && r.e ? [r.n, r.e] : pickSpread(v, ability, mvs, style, db);
     const altMoves = [...new Set([...(r.m?.flat() || []), ...pool])].filter((m) => m !== 'terablast' && !mvs.includes(m) && learn.has(m)).slice(0, 4);
     push({
       title: style.label, source: 'pro', ability, item,
-      itemAlt: [...new Set([...(r.i || []).slice(1), ...(item === autoItem ? alts : [autoItem])])].filter((x) => x !== item).slice(0, 2),
+      itemAlt: [...new Set([...(r.i || []).slice(1), ...(item === autoItem ? alts : [autoItem])])].filter((x) => x && x !== item && itemExists(x)).slice(0, 2),
       itemWhy: item === autoItem ? why : ITEM_WHY[item] || 'Escolha padrão dos jogadores competitivos para este set.',
       nature: nat, evs, tera: (r.t?.[0]?.toLowerCase() as PokemonType) || null, moves: mvs, altMoves, plan: planText(mvs, style, item, db)
     });
@@ -411,7 +423,7 @@ export function getBuilds(p: PokemonDetail, v: ActiveVariant, db: BrainDb, opts:
   }
   // Quem bate forte abre com o set ofensivo; suporte vira alternativa.
   if (Math.max(v.stats[1], v.stats[3]) >= 100) out.sort((a, b) => Number(/^(Suporte|Staller)/.test(a.title)) - Number(/^(Suporte|Staller)/.test(b.title)));
-  for (const b of out) if (!b.tera || !TYPE_META[b.tera]) b.tera = defensiveTera(v.types, b.ability);
+  for (const b of out) b.tera = !game.tera ? null : b.tera && TYPE_META[b.tera] ? b.tera : defensiveTera(v.types, b.ability);
   return out;
 }
 
@@ -422,6 +434,7 @@ const ITEM_WHY: Record<string, string> = {
   'Choice Specs': '+50% de SpA imediato, mas trava no primeiro golpe.',
   'Choice Scarf': '+50% de Speed, mas trava no primeiro golpe.',
   'Life Orb': '+30% de dano em todos os golpes.',
+  'Expert Belt': '+20% em golpes super efetivos.',
   'Rocky Helmet': 'Quem encosta perde 1/6 do HP.',
   'Assault Vest': '+50% de SpD, mas só permite golpes de dano.',
   'Focus Sash': 'Com HP cheio, sobrevive a qualquer golpe único.',

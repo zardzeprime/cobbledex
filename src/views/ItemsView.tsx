@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Package } from 'lucide-react';
 import { HELD_ITEMS_CATALOG, getItemSpriteUrl, type HeldItemInfo } from '../data/itemsCatalog';
+import { game, isCobblemon, itemExists } from '../data/game';
 import { useApp } from '../lib';
 import { Empty, SearchBox, Seg, Sprite } from '../ui';
 
@@ -16,12 +17,12 @@ function Ic({ slug }: { slug: string }) {
 
 export default function ItemsView() {
   const { route, go, db, dex } = useApp();
-  const tab = route.tab === 'drops' ? 'drops' : route.tab === 'mega' ? 'mega' : 'batalha';
+  const tab = route.tab === 'drops' && isCobblemon ? 'drops' : route.tab === 'mega' && game.mega ? 'mega' : 'batalha';
   const [q, setQ] = useState('');
   useEffect(() => { const d = sessionStorage.getItem('drop'); if (d && tab === 'drops') { setQ(d); sessionStorage.removeItem('drop'); } }, [tab]);
   return (
     <section className="page">
-      <div className="page-h"><h1>Itens</h1><div className="tabs" role="tablist">{([['batalha', 'De batalha'], ['mega', 'Mega Stones'], ['drops', 'Quem dropa']] as const).map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setQ(''); go(id === 'batalha' ? '/itens' : `/itens/${id}`); }}>{l}</button>)}</div></div>
+      <div className="page-h"><h1>Itens</h1><div className="tabs" role="tablist">{([['batalha', 'De batalha'], ['mega', 'Mega Stones'], ['drops', 'Quem dropa']] as const).filter(([id]) => (id !== 'drops' || isCobblemon) && (id !== 'mega' || game.mega)).map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setQ(''); go(id === 'batalha' ? '/itens' : `/itens/${id}`); }}>{l}</button>)}</div></div>
       <div className="toolbar"><SearchBox value={q} onChange={setQ} placeholder={tab === 'drops' ? 'Item em inglês ou português' : tab === 'mega' ? 'Mega Stone ou Pokémon' : 'Nome ou o que você quer que ele faça'} /></div>
       {tab === 'batalha' && <Battle q={q} />}
       {tab === 'mega' && <Mega q={q} stones={db.sets.stones} dex={dex} />}
@@ -35,7 +36,7 @@ function Battle({ q }: { q: string }) {
   const [use, setUse] = useState('all');
   const re = USES.find((u) => u[0] === use)![2];
   const n = norm(q.trim());
-  const list = HELD_ITEMS_CATALOG.filter((i) => re.test(i.category) && (!n || norm(`${i.enName} ${i.ptName} ${i.effectPt}`).includes(n)));
+  const list = HELD_ITEMS_CATALOG.filter((i) => itemExists(i.enName) && re.test(i.category) && (!n || norm(`${i.enName} ${i.ptName} ${i.effectPt}`).includes(n)));
   const nm = (i: HeldItemInfo) => (settings.lang === 'en' ? [i.enName, i.ptName] : [i.ptName, i.enName]);
   return (
     <>

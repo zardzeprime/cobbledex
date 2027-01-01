@@ -1,3 +1,4 @@
+import { isCobblemon } from '../data/game';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Copy, PackagePlus, Sparkles, Star, UserPlus } from 'lucide-react';
 import { loadPokemonDetail } from '../data/dataStore';
@@ -51,7 +52,7 @@ export default function PokemonView() {
   const owned = box.some((b) => b.pokemonId === p.id && b.form === v.key);
   const fav = favs.includes(p.id);
   const tier = tierOf(v.showdownSlug, db);
-  const tabs: [Tab, string][] = [['resumo', 'Resumo'], ['build', 'Build'], ['golpes', 'Golpes'], ['onde', 'Onde achar']];
+  const tabs: [Tab, string][] = [['resumo', 'Resumo'], ['build', 'Build'], ['golpes', 'Golpes'], ...(isCobblemon ? [['onde', 'Onde achar'] as [Tab, string]] : [])];
 
   return (
     <section className="page poke" style={{ ['--t' as string]: `var(--t-${v.types[0]})`, ['--t2' as string]: `var(--t-${v.types[1] || v.types[0]})` }}>
@@ -89,7 +90,7 @@ export default function PokemonView() {
           {tab === 'resumo' && <Resumo p={p} v={v} />}
           {tab === 'build' && <BuildList builds={builds} p={p} v={v} />}
           {tab === 'golpes' && <Golpes v={v} cap={levelCap} />}
-          {tab === 'onde' && <Onde p={p} v={v} />}
+          {tab === 'onde' && isCobblemon && <Onde p={p} v={v} />}
         </div>
       </div>
     </section>
@@ -134,7 +135,7 @@ function Resumo({ p, v }: { p: PokemonDetail; v: ActiveVariant }) {
         <h2>Habilidades</h2>
         <ul className="abils">{abil.map((a) => <li key={a.id}><b>{abilityName(db, a.id, settings.lang)}</b>{a.hidden && <small>oculta</small>}<p>{db.abilities[a.id]?.[1]}</p></li>)}</ul>
       </div>
-      <div className="block"><h2>Evolução</h2><EvoTree p={p} /></div>
+      <div className="block"><h2>Evolução</h2>{!isCobblemon && <p className="muted small">Condições do Cobblemon. No seu jogo, o método pode ser outro (troca, por exemplo).</p>}<EvoTree p={p} /></div>
       <dl className="facts">
         <div><dt>EVs que rende</dt><dd>{ev || '—'}</dd></div>
         <div><dt>Gênero</dt><dd>{p.maleRatio < 0 ? 'Sem gênero' : `${+(p.maleRatio * 100).toFixed(1)}% ♂`}</dd></div>

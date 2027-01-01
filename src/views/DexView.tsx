@@ -1,3 +1,4 @@
+import { isCobblemon } from '../data/game';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PackagePlus, SlidersHorizontal, Star } from 'lucide-react';
 import { loadBiomes } from '../data/dataStore';
@@ -69,7 +70,7 @@ export function DexView({ active }: { active: boolean }) {
   return (
     <section className="page">
       <div className="dex-bar">
-        <SearchBox value={q} onChange={setQ} placeholder="Nome, número, tipo, habilidade, bioma ou drop" onEnter={() => list[0] && go(`/pokemon/${list[0].slug}`)} />
+        <SearchBox value={q} onChange={setQ} placeholder={isCobblemon ? 'Nome, número, tipo, habilidade, bioma ou drop' : 'Nome, número, tipo ou habilidade'} onEnter={() => list[0] && go(`/pokemon/${list[0].slug}`)} />
         <button type="button" className="btn quiet" aria-pressed={onlyFav} onClick={() => setOnlyFav((v) => !v)}><Star size={16} fill={onlyFav ? 'currentColor' : 'none'} />Favoritos</button>
         <button type="button" className="btn quiet" aria-expanded={more} onClick={() => setMore((v) => !v)}><SlidersHorizontal size={16} />Filtros{extra > 0 && <em>{extra}</em>}</button>
       </div>
@@ -79,9 +80,9 @@ export function DexView({ active }: { active: boolean }) {
       </div>
       {more && (
         <div className="filters">
-          <label className="field"><span>Grupo</span><select value={group} onChange={(e) => setGroup(e.target.value)}>{GROUPS.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select></label>
-          <label className="field"><span>Bioma</span><select value={biome} onChange={(e) => setBiome(e.target.value)}><option value="">Qualquer</option>{biomes.map((b) => <option key={b.name}>{b.name}</option>)}</select></label>
-          <label className="field"><span>Raridade</span><select value={rarity} onChange={(e) => setRarity(e.target.value)}><option value="">Qualquer</option>{RARITY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <label className="field"><span>Grupo</span><select value={group} onChange={(e) => setGroup(e.target.value)}>{GROUPS.filter(([id]) => isCobblemon || (id !== 'ride' && id !== 'shoulder')).map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select></label>
+          {isCobblemon && <label className="field"><span>Bioma</span><select value={biome} onChange={(e) => setBiome(e.target.value)}><option value="">Qualquer</option>{biomes.map((b) => <option key={b.name}>{b.name}</option>)}</select></label>}
+          {isCobblemon && <label className="field"><span>Raridade</span><select value={rarity} onChange={(e) => setRarity(e.target.value)}><option value="">Qualquer</option>{RARITY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
           <label className="field"><span>Ordenar por</span><select value={sort} onChange={(e) => setSort(e.target.value)}>{SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         </div>
       )}

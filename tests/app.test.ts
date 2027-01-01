@@ -103,5 +103,12 @@ describe('leitura da tela', () => {
     const get = (side: string) => { const x = s.find((y) => y.side === side); return x && `${x.name} ${x.level}`; };
     expect([get('ally'), get('foe')]).toEqual([ally, foe]);
   });
+  it.each([['gba-1', 'Gardevoir 44', 'Blaziken 45'], ['gba-2', 'Alakazam 61', 'Metagross 58'], ['switch-1', 'Gallade 73', 'Kingambit 75'], ['switch-2', 'Hatterene 80', 'Dragapult 80']])('lê a tela simulada de outro jogo: %s', async (f, ally, foe) => {
+    const { data, info } = await sharp(`tests/fixtures/${f}.png`).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    for (let i = 0; i < data.length; i += 4) { const t = data[i]; data[i] = data[i + 2]; data[i + 2] = t; }
+    const s = spotPokemon(await ocr.read({ data, width: info.width, height: info.height }, { generic: true }), buildNameIndex(dex), false);
+    const get = (side: string) => { const x = s.find((y) => y.side === side); return x && `${x.name} ${x.level}`; };
+    expect([get('ally'), get('foe')]).toEqual([ally, foe]);
+  });
   afterAll(() => ocr.release());
 });

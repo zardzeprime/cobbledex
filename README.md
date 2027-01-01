@@ -1,6 +1,6 @@
 # CobbleDex
 
-Pokédex, builds, times e calculadoras para **Cobblemon** e **Cobbleverse**. Funciona no navegador, como PWA sem internet, e como programa de PC que lê a tela do jogo.
+Pokédex, builds, times e calculadoras para **Cobblemon**, para os jogos oficiais da 3ª à 9ª geração e para hack ROMs. Funciona no navegador, como PWA sem internet, e como programa de PC que lê a tela do jogo.
 
 Site: https://cobbledex-weld.vercel.app
 
@@ -9,6 +9,9 @@ Site: https://cobbledex-weld.vercel.app
 - **Pokédex**: 1.025 Pokémon e suas formas, com fraquezas, golpes, habilidades, evolução, onde nasce, drops, montaria e chance de captura.
 - **Builds**: sets dos times do Pokémon Showdown, filtrados pelo que o Cobblemon ensina. Quem não tem set competitivo recebe um montado a partir dos golpes que aprende.
 - **Box e Time**: marque os Pokémon que você tem e o app simula duelos contra 30 ameaças comuns para montar o melhor time só com eles. Importa e exporta no formato do Showdown.
+- **Como o time joga**: explica por que cada Pokémon está ali, quais habilidades, golpes e itens se combinam, a fraqueza comum e o que falta.
+- **Monotype**: escolha o tipo em Box e Time e o app sugere, completa e confere o time dentro da regra.
+- **Vários jogos**: troque em "Jogando". Mudam os Pokémon, golpes, itens, tabela de tipos e sets. Cada jogo tem sua Box e seus times.
 - **Calculadoras**: dano (`@smogon/calc`), status e IVs, captura (fórmula e bolas copiadas do código do Cobblemon) e tipos.
 - **Itens**: para que serve cada item de batalha, Mega Stones e quem dropa o quê.
 - **Assistente**: entende perguntas em português, como "monta um time com minha box" ou "onde acho Larvitar?".
@@ -27,6 +30,7 @@ Baixe em [Releases](https://github.com/zardzeprime/cobbledex/releases/latest).
 - **Não é mod.** Só olha a imagem da tela, como um print. Não abre nem altera o Minecraft, e a imagem não sai do PC.
 - **Use o jogo em janela maximizada ou sem borda.** Em tela cheia exclusiva o painel não aparece por cima.
 - **Gasta pouco parado.** Sem o modo "Ler sozinho", ele só trabalha quando você aperta F9. O leitor sai da memória após 45 s, e fechar a janela deixa só o ícone perto do relógio.
+- **Outros jogos**: em emulador ou placa de captura, o F9 varre a tela toda atrás do nome e do nível. Não reconhece Pokémon com apelido.
 - O instalador não tem assinatura digital, então o Windows avisa que o editor é desconhecido.
 - Confira se o seu servidor permite ferramentas de consulta durante batalhas contra outros jogadores.
 
@@ -59,11 +63,12 @@ O workflow `.github/workflows/desktop.yml` testa e gera os `.exe` no Windows a c
 
 ### Atualizar os dados
 
-Nesta ordem, porque o segundo passo completa o primeiro:
+Nesta ordem, porque cada passo usa o anterior:
 
 ```bash
 npm run build:data
 node scripts/build-extras.mjs <pasta random-battles do pokemon-showdown> <pasta com en_us.json e pt_br.json do Cobblemon>
+node scripts/build-games.mjs <pasta do pacote npm pokemon-showdown>
 npm run build:sprites
 ```
 

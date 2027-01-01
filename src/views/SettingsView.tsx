@@ -1,6 +1,7 @@
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Download } from 'lucide-react';
 import { desktop, useApp, type DesktopConfig } from '../lib';
+import { GAMES, game, type GameId } from '../data/game';
 import { NumberField, Seg } from '../ui';
 import { RELEASES } from './AssistantView';
 
@@ -8,11 +9,16 @@ const Row = ({ title, hint, children }: { title: string; hint?: ReactNode; child
 const Switch = ({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) => <button type="button" role="switch" aria-checked={on} aria-label={label} className="switch" onClick={() => onChange(!on)}><i /></button>;
 
 export default function SettingsView() {
-  const { settings, setSettings } = useApp();
+  const { settings, setSettings, setGame } = useApp();
   return (
     <section className="page narrow">
       <h1>Ajustes</h1>
       {desktop && <DesktopSettings />}
+      <div className="block">
+        <h2>Jogo</h2>
+        <Row title="O que você está jogando" hint="Cada jogo tem sua própria Box e seus times."><select aria-label="O que você está jogando" value={game.id} onChange={(e) => setGame(e.target.value as GameId)}>{GAMES.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.hint})</option>)}</select></Row>
+        {game.id === 'hack' && <p className="muted small">Hack ROM libera todos os Pokémon, formas e Megas, com todo golpe que cada um já aprendeu em algum jogo. Se a sua ROM mudou tipos, status ou golpes, o app não tem como saber: confira antes de confiar no número.</p>}
+      </div>
       <div className="block">
         <h2>Aparência</h2>
         <Row title="Tema"><Seg label="Tema" value={settings.theme} onChange={(theme) => setSettings({ theme })} options={[['dark', 'Escuro'], ['light', 'Claro']]} /></Row>

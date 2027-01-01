@@ -1,9 +1,12 @@
 import type { Block } from '../brain/assistant';
 import type { Counter } from '../brain/team';
+import type { Fighter } from '../brain/battle';
+import type { TeamRead } from '../brain/synergy';
 import { variantOf } from '../brain/builds';
 import { abilityName, moveName, useApp, emptyTeam, type Slot } from '../lib';
 import { loadPokemonDetail } from '../data/dataStore';
 import { slotFrom } from '../App';
+import { getTypeLabel } from '../data/typesChart';
 import { ItemTag, MoveTag, Sprite, TypeChip } from '../ui';
 import { BuildCard, EvoTree, SpawnList } from './PokemonView';
 import { TypeMatchups } from './Matchups';
@@ -25,6 +28,20 @@ export function CounterList({ list, compact }: { list: Counter[]; compact?: bool
   );
 }
 
+/** Por que cada um está no time e quem combina com quem. */
+export function TeamReadView({ team, read, short }: { team: Fighter[]; read: TeamRead; short?: boolean }) {
+  if (read.members.length !== team.length) return null;
+  const pic = (f: Fighter, size: number) => <Sprite id={f.id} slug={f.slug} size={size} name={f.name} mode="art" />;
+  return (
+    <div className="readteam">
+      {!short && <ul className="why">{team.map((f, i) => <li key={f.slug}>{pic(f, 48)}<div><b>{f.name}</b><small>{read.members[i].role}</small>{read.members[i].why.map((w) => <p key={w}>{w}</p>)}</div></li>)}</ul>}
+      {read.combos.length > 0 && <div><h3>Combinações</h3><ul className="combos">{read.combos.map((c) => <li key={`${c.a}${c.b}${c.title}`}><span className="pair">{pic(team[c.a], 40)}{pic(team[c.b], 40)}</span><div><b>{c.title}</b><p>{c.text}</p></div></li>)}</ul></div>}
+      {read.weak.length > 0 && <div><h3>Cuidado com</h3><ul className="weaks">{read.weak.map((w) => <li key={w.type}><TypeChip type={w.type} small /><div><b>{w.weak} de {team.length} são fracos</b><p>{w.text}</p></div></li>)}</ul></div>}
+      {!short && read.missing.length > 0 && <div><h3>O que falta</h3><ul className="notes">{read.missing.map((m) => <li key={m}>{m}</li>)}</ul></div>}
+    </div>
+  );
+}
+
 export function BlockView({ b }: { b: Block }) {
   const { db, settings, go, team, teams, setTeams, patchTeam, toast, sendToCalc } = useApp();
   switch (b.t) {
@@ -39,16 +56,18 @@ export function BlockView({ b }: { b: Block }) {
         const slots: (Slot | null)[] = [];
         for (const m of b.plan.members) { const p = await loadPokemonDetail(m.pick.pokemonId); if (p) slots.push(slotFrom(p, m.pick.form, m.build)); }
         while (slots.length < 6) slots.push(null);
-        if (team.slots.some(Boolean)) { const t = { ...emptyTeam(b.from === 'box' ? 'Time da minha Box' : 'Time sugerido'), slots }; setTeams([...teams, t], t.id); } else patchTeam((t) => ({ ...t, slots }));
+        if (team.slots.some(Boolean)) { const t = { ...emptyTeam(b.mono ? `Monotype ${getTypeLabel(b.mono)}` : b.from === 'box' ? 'Time da minha Box' : 'Time sugerido'), slots, mono: b.mono }; setTeams([...teams, t], t.id); } else patchTeam((t) => ({ ...t, slots, mono: b.mono }));
         toast('Time salvo');
         go('/time');
       };
       return (
         <div className="block"><div className="block-h"><h3>{b.from === 'box' ? 'Time com a sua Box' : 'Time sugerido'}</h3><small className="muted">responde a {b.plan.covered} de {b.plan.total} ameaças comuns</small><span className="spacer" /><button type="button" className="btn primary small" onClick={() => void use()}>Usar este time</button></div>
-          <ul className="planlist">{b.plan.members.map((m) => <li key={m.fighter.slug}><Sprite id={m.pick.pokemonId} slug={m.fighter.slug} isBase={m.pick.form === 'base'} size={56} /><div><b>{m.fighter.name}</b><small>{m.build.title}</small><div className="row wrap"><ItemTag name={m.build.item} why={m.build.itemWhy} /><span className="muted small">{abilityName(db, m.build.ability, settings.lang)} · {m.build.nature}</span></div><p className="small">{m.build.moves.map((x) => moveName(db, x, settings.lang)).join(', ')}</p></div></li>)}</ul>
+          <ul className="planlist">{b.plan.members.map((m, i) => <li key={m.fighter.slug}><Sprite id={m.pick.pokemonId} slug={m.fighter.slug} isBase={m.pick.form === 'base'} size={56} /><div><b>{m.fighter.name}</b><small>{m.build.title}</small>{b.plan.read.members[i].why[0] && <p className="small why1">{b.plan.read.members[i].why[0]}</p>}<div className="row wrap"><ItemTag name={m.build.item} why={m.build.itemWhy} /><span className="muted small">{abilityName(db, m.build.ability, settings.lang)} · {m.build.nature}</span></div><p className="small">{m.build.moves.map((x) => moveName(db, x, settings.lang)).join(', ')}</p></div></li>)}</ul>
+          <TeamReadView short team={b.plan.members.map((m) => m.fighter)} read={b.plan.read} />
           {b.plan.notes.length > 0 && <ul className="notes">{b.plan.notes.map((n) => <li key={n}>{n}</li>)}</ul>}</div>
       );
     }
+    case 'partners': return <div className="block"><h3>Combinam com {b.target}</h3><ul className="planlist">{b.list.map((m) => <li key={m.fighter.slug}><Sprite id={m.pick.pokemonId} slug={m.fighter.slug} size={56} mode="art" /><div><b>{m.fighter.name}</b><small>{m.build.item} · {abilityName(db, m.build.ability, settings.lang)}</small>{m.why.map((w) => <p key={w} className="small">{w}</p>)}</div></li>)}</ul></div>;
     case 'spawn': return <div className="block"><h3>Onde achar {b.pokemon.name}</h3><SpawnList p={b.pokemon} limit={6} /><button type="button" className="link" onClick={() => go(`/pokemon/${b.pokemon.slug}/onde`)}>Ver tudo: drops, captura e montaria</button></div>;
     case 'evo': return <div className="block"><h3>Evolução de {b.pokemon.name}</h3><EvoTree p={b.pokemon} /></div>;
     case 'weak': return <div className="block"><div className="block-h">{b.id > 0 && <Sprite id={b.id} size={48} mode="art" />}<h3>{b.name}</h3><span className="types">{b.types.map((t) => <TypeChip key={t} type={t} small />)}</span></div><TypeMatchups types={b.types} abilities={b.ability ? [b.ability] : []} /></div>;

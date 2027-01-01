@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v4.0.0';
+const CACHE_VERSION = 'v4.1.0';
 const SHELL_CACHE = `cobbledex-shell-${CACHE_VERSION}`;
 const DATA_CACHE = `cobbledex-data-${CACHE_VERSION}`;
 const SPRITE_CACHE = `cobbledex-sprites-${CACHE_VERSION}`;
@@ -37,7 +37,8 @@ const ALL_DATA_FILES = [
   '/data/chunks/gen-6.json',
   '/data/chunks/gen-7.json',
   '/data/chunks/gen-8.json',
-  '/data/chunks/gen-9.json'
+  '/data/chunks/gen-9.json',
+  ...['g3', 'g4', 'g5', 'g6', 'g7', 'g8', 'bdsp', 'g9', 'hack'].map((g) => `/data/games/${g}.json`)
 ];
 
 const SPRITE_HOSTS = new Set([

@@ -4,6 +4,7 @@ import type { DropItem } from './brain/assistant';
 import type { Fighter } from './brain/battle';
 import type { Six } from './brain/builds';
 import type { DexIndexItem, PokemonType } from './types/pokemon';
+import { game, isCobblemon, type GameId } from './data/game';
 
 /* ---------- configurações ---------- */
 export type SpriteMode = 'cobblemon' | 'animated' | 'art';
@@ -11,15 +12,20 @@ export interface Settings {
   theme: 'dark' | 'light';
   lang: 'en' | 'pt'; // idioma dos nomes de golpes, habilidades, itens e tipos
   sprite: SpriteMode;
+  game: GameId;
   gens: number[];
   capOn: boolean;
   cap: number;
 }
-export const DEFAULT_SETTINGS: Settings = { theme: 'dark', lang: 'en', sprite: 'cobblemon', gens: [1, 2, 3, 4, 5, 6, 7, 8, 9], capOn: false, cap: 50 };
+export const DEFAULT_SETTINGS: Settings = { game: 'cobblemon', theme: 'dark', lang: 'en', sprite: 'cobblemon', gens: [1, 2, 3, 4, 5, 6, 7, 8, 9], capOn: false, cap: 50 };
+
+// Box, times e calculadora são separados por jogo; o Cobblemon mantém as chaves antigas.
+const PER_GAME = /^(box|teams:v3|activeTeam|calc:.*)$/;
+export const storeKey = (key: string) => `cobbledex:${key}${!isCobblemon && PER_GAME.test(key) ? `:${game.id}` : ''}`;
 
 export function load<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(`cobbledex:${key}`);
+    const raw = localStorage.getItem(storeKey(key));
     return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
     return fallback;
@@ -27,7 +33,7 @@ export function load<T>(key: string, fallback: T): T {
 }
 export function save(key: string, value: unknown): void {
   try {
-    localStorage.setItem(`cobbledex:${key}`, JSON.stringify(value));
+    localStorage.setItem(storeKey(key), JSON.stringify(value));
   } catch {
     /* sem espaço: segue só em memória */
   }
@@ -51,7 +57,7 @@ export interface Slot {
   evs?: Six;
   tera?: PokemonType | null;
 }
-export interface Team { id: string; name: string; slots: (Slot | null)[]; updatedAt: number }
+export interface Team { id: string; name: string; slots: (Slot | null)[]; updatedAt: number; /** regra do time: só Pokémon deste tipo */ mono?: PokemonType }
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const emptyTeam = (name = 'Time principal'): Team => ({ id: `team-${uid()}`, name, slots: [null, null, null, null, null, null], updatedAt: Date.now() });
 export function loadTeams(): Team[] {
@@ -88,6 +94,8 @@ export interface DesktopConfig {
   startup: boolean;
   llm: boolean;
   llmModel: string;
+  /** jogo que não é o Cobblemon: lê a tela toda, com qualquer fonte */
+  generic: boolean;
 }
 export interface DesktopApi {
   version: string;
@@ -116,6 +124,8 @@ export interface App {
   db: BrainDb;
   drops: DropItem[];
   settings: Settings;
+  /** troca de jogo e recarrega */
+  setGame: (id: GameId) => void;
   setSettings(p: Partial<Settings>): void;
   levelCap?: number;
   route: Route;

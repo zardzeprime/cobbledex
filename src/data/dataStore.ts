@@ -1,3 +1,4 @@
+import { game, isCobblemon, patchDetail, patchIndex, patchMoves, rememberItems, type GamePatch } from './game';
 import type {
   AbilitiesDatabase,
   BiomeSummary,
@@ -88,6 +89,12 @@ async function idbSet<T>(key: string, value: T): Promise<void> {
   });
 }
 
+let patchPromise: Promise<GamePatch | null> | null = null;
+/** O que o jogo escolhido muda em relação ao Cobblemon (null no próprio Cobblemon). */
+function loadPatch(): Promise<GamePatch | null> {
+  return (patchPromise ??= isCobblemon ? Promise.resolve(null) : fetchJsonCached<GamePatch>(`/data/games/${game.file}.json`).then((g) => { rememberItems(g); return g; }));
+}
+
 let indexPromise: Promise<DexIndexItem[]> | null = null;
 let biomesPromise: Promise<BiomeSummary[]> | null = null;
 let movesPromise: Promise<MovesDatabase> | null = null;
@@ -110,7 +117,7 @@ async function fetchJsonCached<T>(url: string): Promise<T> {
 
 export function loadDexIndex(): Promise<DexIndexItem[]> {
   if (!indexPromise) {
-    indexPromise = fetchJsonCached<DexIndexItem[]>('/data/dex-index.json');
+    indexPromise = Promise.all([fetchJsonCached<DexIndexItem[]>('/data/dex-index.json'), loadPatch()]).then(([d, g]) => (g ? patchIndex(d, g) : d));
   }
   return indexPromise;
 }
@@ -124,7 +131,7 @@ export function loadBiomes(): Promise<BiomeSummary[]> {
 
 export function loadMovesDb(): Promise<MovesDatabase> {
   if (!movesPromise) {
-    movesPromise = fetchJsonCached<MovesDatabase>('/data/moves-db.json');
+    movesPromise = Promise.all([fetchJsonCached<MovesDatabase>('/data/moves-db.json'), loadPatch()]).then(([m, g]) => (g ? patchMoves(m, g) : m));
   }
   return movesPromise;
 }
@@ -138,7 +145,8 @@ export function loadAbilitiesDb(): Promise<AbilitiesDatabase> {
 
 let setsPromise: Promise<SetsDatabase> | null = null;
 export function loadSetsDb(): Promise<SetsDatabase> {
-  return (setsPromise ??= fetchJsonCached<SetsDatabase>('/data/sets-db.json'));
+  return (setsPromise ??= Promise.all([fetchJsonCached<SetsDatabase>('/data/sets-db.json'), loadPatch()]).then(([s, g]) =>
+    g ? { sets: g.sets || s.sets, tiers: g.tiers || s.tiers, stones: game.mega ? s.stones : {} } : s));
 }
 let dropsPromise: Promise<DropItem[]> | null = null;
 export function loadDropsDb(): Promise<DropItem[]> {
@@ -170,7 +178,12 @@ export async function loadPokemonDetail(id: number): Promise<PokemonDetail | nul
 
   let promise = chunkInFlight.get(gen);
   if (!promise) {
-    promise = fetchJsonCached<Record<string, PokemonDetail>>(`/data/chunks/gen-${gen}.json`);
+    promise = Promise.all([fetchJsonCached<Record<string, PokemonDetail>>(`/data/chunks/gen-${gen}.json`), loadPatch()]).then(([c, g]) => {
+      if (!g) return c;
+      const out: Record<string, PokemonDetail> = {};
+      for (const [k, p] of Object.entries(c)) { const x = patchDetail(p, g); if (x) out[k] = x; }
+      return out;
+    });
     chunkInFlight.set(gen, promise);
   }
 

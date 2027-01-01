@@ -1,3 +1,4 @@
+import { isCobblemon } from './data/game';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Package, Search, X } from 'lucide-react';
 import { getItemSpriteUrl, resolveHeldItem } from './data/itemsCatalog';
@@ -33,7 +34,8 @@ export function Sprite({ id, slug, name, shiny = false, size = 64, mode, isBase,
   const p = byId.get(id);
   const s = slug || p?.slug || String(id);
   const base = isBase ?? (!slug || slug === p?.slug);
-  const m = mode || settings.sprite;
+  // fora do Cobblemon, a arte comum no lugar do modelo do mod
+  const m = mode === 'cobblemon' || (!mode && settings.sprite === 'cobblemon') ? (isCobblemon ? 'cobblemon' : 'art') : mode || settings.sprite;
   const chain = useMemo(() => spriteChain(id, s, shiny, m, base, p?.implemented !== false).filter((u) => !broken.has(u)), [id, s, shiny, m, base, p?.implemented]);
   const [i, setI] = useState(0);
   useEffect(() => setI(0), [chain]);
@@ -138,12 +140,12 @@ export function SearchBox({ value, onChange, placeholder, autoFocus, onEnter }: 
 }
 
 /** Seletor de Pokémon com escolha de forma. keepOpen permite adicionar vários seguidos. */
-export function PokemonPicker({ title, onPick, onClose, keepOpen, chosen }: {
-  title: string; onPick: (id: number, form: string) => void; onClose: () => void; keepOpen?: boolean; chosen?: Set<number>;
+export function PokemonPicker({ title, onPick, onClose, keepOpen, chosen, only }: {
+  title: string; onPick: (id: number, form: string) => void; onClose: () => void; keepOpen?: boolean; chosen?: Set<number>; /** monotype */ only?: PokemonType;
 }) {
   const { dex } = useApp();
   const [q, setQ] = useState('');
-  const list = useMemo(() => searchDex(dex, q, 40), [dex, q]);
+  const list = useMemo(() => searchDex(only ? dex.filter((p) => (p.allTypes || p.types).includes(only)) : dex, q, 40), [dex, q, only]);
   const pick = (p: DexIndexItem, form = 'base') => { onPick(p.id, form); if (!keepOpen) onClose(); else setQ(''); };
   return (
     <Modal title={title} onClose={onClose}>

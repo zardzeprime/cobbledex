@@ -7,9 +7,10 @@ import { getBuilds, variantOf, type BrainDb, type Build } from './brain/builds';
 import type { DropItem } from './brain/assistant';
 import type { Fighter } from './brain/battle';
 import {
-  Ctx, DEFAULT_SETTINGS, desktop, load, loadTeams, parseRoute, save, uid,
+  Ctx, DEFAULT_SETTINGS, desktop, load, loadTeams, parseRoute, save, storeKey, uid,
   type App as AppCtx, type Owned, type Route, type ScanResult, type Settings, type Slot, type Team, type View
 } from './lib';
+import { GAMES, game, isCobblemon, type GameId } from './data/game';
 import type { DexIndexItem } from './types/pokemon';
 import { DexView } from './views/DexView';
 import { CommandPalette } from './views/CommandPalette';
@@ -68,6 +69,8 @@ export default function App() {
   }, []);
   useEffect(() => { document.documentElement.dataset.theme = settings.theme; save('settings:v4', settings); }, [settings]);
 
+  useEffect(() => { void desktop?.setConfig({ generic: !isCobblemon }); }, []);
+
   const toast = useCallback((text: string) => setMsg({ text, n: Date.now() }), []);
   useEffect(() => {
     if (!msg) return;
@@ -88,8 +91,9 @@ export default function App() {
     };
     // outra janela (overlay) mexeu na box ou no time
     const sync = (e: StorageEvent) => {
-      if (e.key === 'cobbledex:box') setBoxState(load('box', []));
-      if (e.key === 'cobbledex:teams:v3') setTeamsState(loadTeams());
+      if (e.key === storeKey('box')) setBoxState(load('box', []));
+      if (e.key === storeKey('teams:v3')) setTeamsState(loadTeams());
+      if (e.key === 'cobbledex:settings:v4' && load<Partial<Settings>>('settings:v4', {}).game !== game.id) { window.location.reload(); return; }
       if (e.key === 'cobbledex:settings:v4') setS((s) => ({ ...s, ...load('settings:v4', {}) }));
     };
     window.addEventListener('popstate', pop);
@@ -108,6 +112,7 @@ export default function App() {
     return {
       dex, byId, db, drops, settings, levelCap, route, go, favs, box, teams, team, toast, lastScan, setBox,
       setSettings: (p) => setS((s) => ({ ...s, ...p })),
+      setGame: (id) => { save('settings:v4', { ...settings, game: id }); window.location.assign(route.slug ? '/' : window.location.pathname); },
       toggleFav: (id) => setFavs((f) => { const n = f.includes(id) ? f.filter((x) => x !== id) : [...f, id]; save('favorites', n); return n; }),
       addToBox: (id, form = 'base', level) => {
         if (boxRef.current.some((b) => b.pokemonId === id && b.form === form)) return false;
@@ -144,6 +149,8 @@ export default function App() {
       <div className="shell">
         <nav className="rail" aria-label="Principal">
           <button type="button" className="brand" onClick={() => go('/')}><img src="/favicon.svg" alt="" width={30} height={30} /><span>CobbleDex</span></button>
+          <label className="gamepick" title="Jogo: muda Pokémon, golpes, itens e builds"><span>Jogando</span>
+            <select aria-label="Jogo" value={game.id} onChange={(e) => ctx.setGame(e.target.value as GameId)}>{GAMES.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
           <button type="button" className="rail-search" onClick={() => setPalette(true)}><Search size={17} /><span>Buscar</span><kbd>Ctrl K</kbd></button>
           <div className="rail-links">
             {NAV.map(([v, path, label, Icon]) => (

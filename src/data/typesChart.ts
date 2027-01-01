@@ -1,3 +1,4 @@
+import { game } from './game';
 import type { PokemonType } from '../types/pokemon';
 
 export const ALL_TYPES: PokemonType[] = [
@@ -140,4 +141,11 @@ export function computeDefenseMatchups(
 
 export function getSuperEffectiveTypesAgainst(targetType: PokemonType): PokemonType[] {
   return ALL_TYPES.filter((atk) => (ATTACK_CHART[atk]?.[targetType] ?? 1) > 1);
+}
+
+// Antes da 6ª geração não havia Fairy, e Steel resistia a Ghost e Dark.
+if (game.gen < 6) {
+  ALL_TYPES.splice(ALL_TYPES.indexOf('fairy'), 1);
+  ATTACK_CHART.ghost.steel = 0.5;
+  ATTACK_CHART.dark.steel = 0.5;
 }

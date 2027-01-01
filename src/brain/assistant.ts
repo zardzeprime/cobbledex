@@ -4,7 +4,8 @@ import { ALL_TYPES, TYPE_META, computeDefenseMatchups } from '../data/typesChart
 import type { DexIndexItem, PokemonDetail, PokemonType } from '../types/pokemon';
 import { duel, type Fighter, type Matchup } from './battle';
 import { evText, getBuilds, toId, variantOf, type BrainDb, type Build } from './builds';
-import { buildTeam, dexPool, findCounters, memberFor, prefilterVs, type Counter, type Pick, type TeamPlan } from './team';
+import { isCobblemon } from '../data/game';
+import { buildTeam, dexPool, findCounters, findPartners, memberFor, monoPool, prefilterVs, type Counter, type Partner, type Pick, type TeamPlan } from './team';
 
 export interface DropItem { en: string; pt: string; mod: string; from: [number, string, string][] }
 
@@ -12,11 +13,12 @@ export type Block =
   | { t: 'text'; text: string }
   | { t: 'build'; pokemon: PokemonDetail; form: string; builds: Build[] }
   | { t: 'counters'; target: string; slug: string; id: number; from: 'box' | 'dex'; list: Counter[] }
-  | { t: 'team'; plan: TeamPlan; from: 'box' | 'dex' }
+  | { t: 'team'; plan: TeamPlan; from: 'box' | 'dex'; mono?: PokemonType }
   | { t: 'spawn'; pokemon: PokemonDetail }
   | { t: 'evo'; pokemon: PokemonDetail }
   | { t: 'weak'; id: number; name: string; slug: string; types: PokemonType[]; ability?: string }
   | { t: 'duel'; a: Fighter; b: Fighter; r: Matchup }
+  | { t: 'partners'; target: string; list: Partner[] }
   | { t: 'list'; title: string; list: { p: DexIndexItem; note: string }[] }
   | { t: 'info'; title: string; tag: string; text: string; itemSlug?: string; type?: PokemonType };
 
@@ -112,7 +114,7 @@ const CLIMATE = [
   { re: /\b(neve|snow|granizo)\b/, name: 'neve', set: ['snowwarning'], use: ['slushrush', 'icebody', 'snowcloak'] }
 ];
 const has = (q: string, re: RegExp) => re.test(q);
-const DEFAULT_CHIPS = ['Monta um time com minha box', 'Build do Garchomp', 'Counter de Dragonite', 'Onde acho Larvitar?'];
+const DEFAULT_CHIPS = ['Monta um time com minha box', 'Monotype Psychic', 'Quem combina com Gengar?', isCobblemon ? 'Onde acho Larvitar?' : 'Counter de Dragonite'];
 
 /** Entende a pergunta em português e responde só com dados locais. */
 export async function respond(text: string, ctx: Ctx, onProgress?: (s: string) => void): Promise<Answer> {
@@ -130,7 +132,9 @@ export async function respond(text: string, ctx: Ctx, onProgress?: (s: string) =
   const done = (intent: string, blocks: Block[], chips: string[] = []): Answer => ({ intent, blocks, chips, last });
   const detail = (id: number) => loadPokemonDetail(id);
   const nm = first ? (first.form === 'base' ? first.p.name : `${first.p.name} ${first.p.formList?.find(([i]) => i === first.form)?.[1] || ''}`.trim()) : '';
-  const wantsTeam = has(q, /\b(time|equipe|team|squad|sexteto)\b/);
+  const mono = has(q, /\b(mono|monotype|monotipo|monotipe)\b/);
+  const wantsMate = has(q, /\b(combin\w*|sinergia|parceir\w*|dupla|junto)\b/);
+  const wantsTeam = mono || has(q, /\b(time|equipe|team|squad|sexteto)\b/);
   const wantsCounter = has(q, /\b(counter|countera|counterar|contra|ganh\w* d[aeo]s?|venc\w+|derrot\w+|responde|par(?:o|ar) [ao]|mat(?:o|ar?) [ao])\b/);
   const mineOnly = has(q, /\b(meu|meus|minha|minhas|box|caixa|tenho)\b/);
 
@@ -144,11 +148,23 @@ export async function respond(text: string, ctx: Ctx, onProgress?: (s: string) =
     if (a && b) return done('duelo', [{ t: 'duel', a: a.fighter, b: b.fighter, r: duel(a.fighter, b.fighter, db) }], [`Counter de ${b.fighter.name}`, `Build do ${a.fighter.name}`]);
   }
 
+  if (mono && !types.length && !found.length) return done('time', [{ t: 'text', text: 'Monotype de qual tipo?' }], ['Monotype Psychic', 'Monotype Dragon', 'Monotype Water']);
+
+  // Quem combina com X (ou com o time atual)
+  if (wantsMate && (first || ctx.team.length)) {
+    const base = (await Promise.all((first ? found.map((f) => ({ pokemonId: f.p.id, form: f.form })) : ctx.team).map((k) => memberFor(k, db, 50, ctx.levelCap)))).flatMap((m) => (m ? [m.fighter] : []));
+    onProgress?.('Procurando combinações…');
+    const pool = mineOnly && ctx.box.length ? ctx.box : types.length ? await monoPool(types[0], dex, db, { legendaries: has(q, /lendari/) }) : dexPool(dex, db, { legendaries: has(q, /lendari/), limit: 120 });
+    const list = (await findPartners(base, pool, db, { levelCap: ctx.levelCap })).filter((p) => p.why.length);
+    if (list.length) return done('parceiro', [{ t: 'partners', target: first ? base.map((f) => f.name).join(' e ') : 'seu time', list }], first ? [`Monta um time com ${nm}`, `Build do ${nm}`] : DEFAULT_CHIPS);
+  }
+
   if (wantsTeam && !wantsCounter) {
     const fromDex = has(q, /\b(qualquer|todos|dex|melhor time possivel|sem box|ideal|perfeito)\b/) || !ctx.box.length;
     const legends = !has(q, /\bsem lendari/) && has(q, /lendari/);
     const climate = CLIMATE.find((c) => c.re.test(q));
-    const pool: Pick[] = fromDex ? dexPool(dex, db, { legendaries: legends, type: types[0] }) : ctx.box.filter((b) => !types.length || dex.find((p) => p.id === b.pokemonId)?.types.includes(types[0]));
+    const rule = types[0] || (mono ? first?.p.types[0] : undefined);
+    const pool: Pick[] = !fromDex ? ctx.box : rule ? await monoPool(rule, dex, db, { legendaries: legends }) : dexPool(dex, db, { legendaries: legends });
     const locked: Pick[] = found.map((f) => ({ pokemonId: f.p.id, form: f.form }));
     const pre: Block[] = [];
     if (climate) {
@@ -160,12 +176,12 @@ export async function respond(text: string, ctx: Ctx, onProgress?: (s: string) =
       else pre.push({ t: 'text', text: `Ninguém ${fromDex ? '' : 'da sua Box '}liga ${climate.name} pela habilidade, então montei o time normal.` });
     }
     onProgress?.('Simulando duelos contra 30 ameaças…');
-    const plan = await buildTeam(pool, locked, dex, db, { levelCap: ctx.levelCap, onProgress: (n) => onProgress?.(`Simulando duelos contra 30 ameaças… ${n}%`) });
+    const plan = await buildTeam(pool, locked, dex, db, { levelCap: ctx.levelCap, mono: rule, onProgress: (n) => onProgress?.(`Simulando duelos contra 30 ameaças… ${n}%`) });
     const blocks: Block[] = [...pre];
     if (fromDex && mineOnly && !ctx.box.length) blocks.push({ t: 'text', text: 'Sua Box está vazia, então usei a Pokédex inteira (sem lendários). Adicione seus Pokémon na Box para eu montar só com o que você tem.' });
     else if (!fromDex && plan.members.length < 6) blocks.push({ t: 'text', text: `Com o que tem na Box deu para montar ${plan.members.length} de 6.` });
     if (!plan.members.length) return done('time', [{ t: 'text', text: 'Não achei Pokémon suficientes para esse pedido. Tente tirar o filtro de tipo ou adicionar mais na Box.' }], DEFAULT_CHIPS);
-    blocks.push({ t: 'team', plan, from: fromDex ? 'dex' : 'box' });
+    blocks.push({ t: 'team', plan, from: fromDex ? 'dex' : 'box', mono: rule });
     return done('time', blocks, fromDex ? ['Time com lendários', 'Time de Water', 'Monta um time com minha box'] : ['Melhor time possível com qualquer Pokémon']);
   }
 
@@ -190,6 +206,7 @@ export async function respond(text: string, ctx: Ctx, onProgress?: (s: string) =
     const p = await detail(first.p.id);
     if (!p) return done('erro', [{ t: 'text', text: 'Não consegui carregar os dados desse Pokémon.' }]);
     const v = variantOf(p, first.form);
+    if (!isCobblemon && has(q, /\b(onde|spawn|spawna|nasce|dropa|drop)\b/)) return done('spawn', [{ t: 'text', text: 'Lugar de captura e drops eu só tenho do Cobblemon. Para este jogo ajudo com builds, times, golpes e duelos.' }], [`Build do ${nm}`, `Quem combina com ${nm}?`]);
     if (has(q, /\b(onde|spawn|spawna|nasce|acho|achar|encontr|bioma|localiza|captur|pegar)/)) return done('spawn', [{ t: 'spawn', pokemon: p }], [`Como evolui ${nm}?`, `Build do ${nm}`]);
     if (has(q, /\b(evolu|evolve|evolui)/)) return done('evolucao', [{ t: 'evo', pokemon: p }], [`Onde acho ${nm}?`, `Build do ${nm}`]);
     if (has(q, /\b(fraquez|fraco|resist|imun|weakness|defesa)/)) return done('fraqueza', [{ t: 'weak', id: p.id, name: nm, slug: v.showdownSlug, types: v.types }], [`Counter de ${nm}`, `Build do ${nm}`]);
@@ -199,7 +216,7 @@ export async function respond(text: string, ctx: Ctx, onProgress?: (s: string) =
   }
 
   // Quem dropa / o que é tal coisa
-  const drop = longest(q, ctx.drops.map((d) => [d, [d.en, d.pt]] as [DropItem, string[]]));
+  const drop = !isCobblemon ? null : longest(q, ctx.drops.map((d) => [d, [d.en, d.pt]] as [DropItem, string[]]));
   if (drop && has(q, /\b(drop|dropa|dropam|farm|farmar|conseg|pegar|arruma|onde)/)) {
     const list = drop.from.slice(0, 12).map(([id, qty, ch]) => ({ p: dex.find((x) => x.id === id)!, note: `${ch} · ${qty}×` })).filter((x) => x.p);
     return done('drop', [{ t: 'list', title: `Quem dropa ${drop.en}`, list }], ['Counter de Dragonite', 'Monta um time com minha box']);
@@ -246,6 +263,7 @@ export function factsOf(a: Answer, db: BrainDb): string {
       case 'weak': { const m = computeDefenseMatchups(b.types, b.ability); return `${b.name}: fraco a ${[...m.quadWeak.map((t) => `${t} 4x`), ...m.weak].join(', ')}; imune a ${m.immune.join(', ') || 'nada'}.`; }
       case 'spawn': return `${b.pokemon.name} nasce em: ${b.pokemon.spawns.slice(0, 4).map((s) => `${s.biomes.join('/')} (${s.bucket}, nv ${s.level}, ${s.time})`).join('; ') || b.pokemon.cobbleverseSpawn?.spawn || 'sem spawn natural'}`;
       case 'evo': return `${b.pokemon.name}: linha evolutiva carregada na tela.`;
+      case 'partners': return `Combinam com ${b.target}: ` + b.list.map((p) => `${p.fighter.name} (${p.why.join(' ')})`).join('; ');
       case 'list': return `${b.title}: ${b.list.map((x) => `${x.p.name} (${x.note})`).join(', ')}`;
       case 'info': return `${b.title} [${b.tag}]: ${b.text}`;
     }

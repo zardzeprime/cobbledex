@@ -112,9 +112,9 @@ function levelAt(lum, w, h, bx0, by0, by1, bright) {
 
 /**
  * Recorta uma região (0–1) de um bitmap BGRA e devolve um PGM de 8 bits:
- * texto claro vira preto sobre branco, na altura em que o Tesseract acerta mais.
+ * texto claro (ou escuro, com `dark`: caixas claras de GBA e DS) vira preto sobre branco, na altura em que o Tesseract acerta mais.
  */
-function prepare(bgra, width, height, region, scale, bright = 185) {
+function prepare(bgra, width, height, region, scale, bright = 185, dark = false) {
   const x0 = Math.floor(region.x * width), y0 = Math.floor(region.y * height);
   const w = Math.floor(region.w * width), h = Math.floor(region.h * height);
   const W = Math.round(w * scale), H = Math.round(h * scale);
@@ -125,7 +125,7 @@ function prepare(bgra, width, height, region, scale, bright = 185) {
   const lum = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     let p = ((y + y0) * width + x0) * 4;
-    for (let x = 0; x < w; x++, p += 4) lum[y * w + x] = Math.min(bgra[p], bgra[p + 1], bgra[p + 2]);
+    for (let x = 0; x < w; x++, p += 4) lum[y * w + x] = dark ? 255 - Math.max(bgra[p], bgra[p + 1], bgra[p + 2]) : Math.min(bgra[p], bgra[p + 1], bgra[p + 2]);
   }
   clean(lum, w, h, bright, height);
   const lo = bright - 20, span = 60;
@@ -145,9 +145,28 @@ const FOE = { x: 0.64, y: 0, w: 0.36, h: 0.4 };
 const ALLY = { x: 0, y: 0, w: 0.36, h: 0.4 };
 const FULL = { x: 0, y: 0, w: 1, h: 1 };
 
-async function readRegion(img, region, scale, lineBase) {
-  const { pgm, W, H, lum, w: rw, h: rh } = prepare(img.data, img.width, img.height, region, scale);
+/** Tela inteira em tons de cinza: outros jogos usam fontes, cores e posições variadas. */
+function prepareGray(bgra, width, height, scale) {
+  const W = Math.round(width * scale), H = Math.round(height * scale);
+  const head = Buffer.from(`P5\n${W} ${H}\n255\n`);
+  const out = Buffer.allocUnsafe(head.length + W * H);
+  head.copy(out);
+  const at = (x, y) => { const p = (y * width + x) * 4; return bgra[p] * 0.114 + bgra[p + 1] * 0.587 + bgra[p + 2] * 0.299; };
+  for (let Y = 0; Y < H; Y++) {
+    const sy = Math.min(height - 1, Math.max(0, (Y + 0.5) / scale - 0.5)), y1 = Math.floor(sy), fy = sy - y1, y2 = Math.min(height - 1, y1 + 1);
+    for (let X = 0; X < W; X++) {
+      const sx = Math.min(width - 1, Math.max(0, (X + 0.5) / scale - 0.5)), x1 = Math.floor(sx), fx = sx - x1, x2 = Math.min(width - 1, x1 + 1);
+      const v = (at(x1, y1) * (1 - fx) + at(x2, y1) * fx) * (1 - fy) + (at(x1, y2) * (1 - fx) + at(x2, y2) * fx) * fy;
+      out[head.length + Y * W + X] = v;
+    }
+  }
+  return { pgm: out, W, H };
+}
+
+async function readRegion(img, region, scale, lineBase, gray = false, dark = false) {
+  const { pgm, W, H, lum, w: rw, h: rh } = gray && !dark ? prepareGray(img.data, img.width, img.height, scale) : prepare(img.data, img.width, img.height, region, scale, dark ? 155 : 185, dark);
   const w = await getWorker();
+  await w.setParameters({ tessedit_pageseg_mode: gray ? '11' : '6' });
   const { data } = await w.recognize(pgm, {}, { text: false, blocks: true });
   const words = [];
   let line = lineBase;
@@ -155,7 +174,7 @@ async function readRegion(img, region, scale, lineBase) {
     line++;
     for (const t of l.words) {
       const { x0, y0, x1, y1 } = t.bbox;
-      const lv = /^[nl][vyu]/i.test(t.text) ? levelAt(lum, rw, rh, Math.round(x0 / scale), Math.round(y0 / scale), Math.round(y1 / scale), 185) : null;
+      const lv = !gray && /^[nl][vyu]/i.test(t.text) ? levelAt(lum, rw, rh, Math.round(x0 / scale), Math.round(y0 / scale), Math.round(y1 / scale), 185) : null;
       words.push({
         text: lv ? `Nv.${lv}` : t.text, conf: Math.round(t.confidence), line,
         // posições relativas à tela; largura e altura usam a mesma unidade (largura da tela)
@@ -173,13 +192,18 @@ const hasBattle = (words) => words.some((w) => /^[nl][vyu]/i.test(w.text));
  * img: { data: BGRA, width, height }.
  * Lê primeiro os cantos da batalha; só varre a tela inteira se não achar nada e for pedido manual.
  */
-function read(img, { auto = false } = {}) {
+function read(img, { auto = false, generic = false } = {}) {
   const job = queue.then(async () => {
     clearTimeout(idle);
     const scale = Math.max(1, Math.min(3, 2160 / img.height));
     let late;
     const limit = new Promise((_, no) => { late = setTimeout(() => no(new Error('ocr demorou demais')), 25_000); });
     const work = async () => {
+      if (generic) {
+        const k = Math.max(1, Math.min(2, 1440 / img.height));
+        const w = await readRegion(img, FULL, k, 0, true);
+        return hasBattle(w) ? w : w.concat(await readRegion(img, FULL, k, 5000, true, true));
+      }
       let words = await readRegion(img, FOE, scale, 0);
       // fundo muito poluído: tenta só a faixa onde fica a primeira placa
       if (!hasBattle(words)) words = await readRegion(img, { ...FOE, h: 0.14 }, scale, 500);

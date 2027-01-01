@@ -1,5 +1,6 @@
 import { Field, Generations, Move, Pokemon, calculate } from '@smogon/calc';
 import type { ActiveVariant, PokemonDetail, PokemonType } from '../types/pokemon';
+import { game } from '../data/game';
 import { calcStat, toId, type BrainDb, type Six } from './builds';
 
 /** Um Pokémon pronto para lutar. Tudo por id, para caber no localStorage. */
@@ -23,7 +24,7 @@ export interface Hit { move: string; min: number; max: number; ko: string; hits:
 export interface Matchup { mine: Hit | null; theirs: Hit | null; faster: boolean | null; score: number; verdict: string }
 export interface FieldOpts { weather?: string; terrain?: string; reflect?: boolean; lightScreen?: boolean; crit?: boolean; atkBoost?: number; defBoost?: number; burned?: boolean; tera?: boolean; defHpPct?: number }
 
-const gen = Generations.get(9);
+const gen = Generations.get(game.gen);
 const speciesName = new Map<string, string>();
 for (const s of gen.species) speciesName.set(toId(s.name), s.name);
 const title = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);

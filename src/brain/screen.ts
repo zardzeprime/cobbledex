@@ -81,7 +81,7 @@ function levelNear(words: OcrWord[], name: OcrWord, endX: number): number | null
  * Acha Pokémon no texto da tela. Na batalha do Cobblemon o seu time fica no canto
  * superior esquerdo e o adversário no superior direito.
  */
-export function spotPokemon(words: OcrWord[], idx: NameIndex): Spotted[] {
+export function spotPokemon(words: OcrWord[], idx: NameIndex, cobblemon = true): Spotted[] {
   const lines = new Map<number, OcrWord[]>();
   for (const w of words) if (w.text.trim()) lines.set(w.line, [...(lines.get(w.line) || []), w]);
   const out: Spotted[] = [];
@@ -114,7 +114,15 @@ export function spotPokemon(words: OcrWord[], idx: NameIndex): Spotted[] {
   for (const s of out) {
     const k = `${s.id}:${s.side}`;
     const b = best.get(k);
-    if (!b || s.conf > b.conf) best.set(k, s);
+    // o nome também aparece no texto da batalha; vale o que tem nível
+    if (!b || Number(!!s.level) * 2 + s.conf > Number(!!b.level) * 2 + b.conf) best.set(k, s);
   }
-  return [...best.values()].filter((s) => s.conf >= 0.5).sort((a, b) => b.conf - a.conf);
+  const res = [...best.values()].filter((s) => s.conf >= 0.5).sort((a, b) => b.conf - a.conf);
+  if (!cobblemon) {
+    // nos jogos oficiais o adversário fica sempre acima do seu Pokémon na tela
+    const lv = res.filter((s) => s.level).sort((a, b) => a.y - b.y);
+    for (const s of res) s.side = !s.level ? 'other' : s === lv[0] ? 'foe' : 'ally';
+    if (lv[0]) { res.splice(res.indexOf(lv[0]), 1); res.unshift(lv[0]); }
+  }
+  return res;
 }

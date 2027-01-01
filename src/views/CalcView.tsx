@@ -1,3 +1,4 @@
+import { game, isCobblemon } from '../data/game';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, Search } from 'lucide-react';
 import { duel, hitsOf, makeFighter, speedOf, type FieldOpts, type Fighter } from '../brain/battle';
@@ -12,7 +13,7 @@ import { CatchCalc } from './Catch';
 import { TypeMatchups } from './Matchups';
 import { EvEditor, SetEditor, ZERO, fromBuild, useDetail, type EditSet } from './SlotEditor';
 
-const TABS: [string, string][] = [['dano', 'Dano'], ['status', 'Status'], ['captura', 'Captura'], ['tipos', 'Tipos']];
+const TABS = ([['dano', 'Dano'], ['status', 'Status'], ['captura', 'Captura'], ['tipos', 'Tipos']] as [string, string][]).filter(([id]) => id !== 'captura' || isCobblemon);
 export default function CalcView() {
   const { route, go } = useApp();
   const tab = TABS.some(([t]) => t === route.tab) ? route.tab! : 'dano';
@@ -91,7 +92,7 @@ function Damage() {
         <select aria-label="Terreno" value={o.terrain || ''} onChange={(e) => up({ terrain: e.target.value || undefined })}><option value="">Sem terreno</option>{['Electric', 'Grassy', 'Misty', 'Psychic'].map((t) => <option key={t} value={t}>{t} Terrain</option>)}</select>
         <label className="field inline"><span>Atk/SpA</span><select value={o.atkBoost || 0} onChange={(e) => up({ atkBoost: Number(e.target.value) })}>{[6, 4, 3, 2, 1, 0, -1, -2, -4, -6].map((n) => <option key={n} value={n}>{n > 0 ? `+${n}` : n}</option>)}</select></label>
         <label className="field inline"><span>Def/SpD</span><select value={o.defBoost || 0} onChange={(e) => up({ defBoost: Number(e.target.value) })}>{[6, 4, 3, 2, 1, 0, -1, -2, -4, -6].map((n) => <option key={n} value={n}>{n > 0 ? `+${n}` : n}</option>)}</select></label>
-        {([['crit', 'Crítico'], ['burned', 'Queimado'], ['reflect', 'Reflect'], ['lightScreen', 'Light Screen'], ['tera', 'Tera']] as const).map(([k, l]) => <label key={k} className="check"><input type="checkbox" checked={!!o[k]} onChange={(e) => up({ [k]: e.target.checked })} />{l}</label>)}
+        {([['crit', 'Crítico'], ['burned', 'Queimado'], ['reflect', 'Reflect'], ['lightScreen', 'Light Screen'], ['tera', 'Tera']] as const).filter(([k]) => k !== 'tera' || game.tera).map(([k, l]) => <label key={k} className="check"><input type="checkbox" checked={!!o[k]} onChange={(e) => up({ [k]: e.target.checked })} />{l}</label>)}
       </div>
       <div className="two"><Hits hits={ab} from={fa} to={fb} /><Hits hits={ba} from={fb} to={fa} /></div>
     </div>
