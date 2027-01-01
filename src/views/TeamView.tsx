@@ -1,0 +1,205 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ClipboardPaste, Copy, Plus, Swords, Trash2, Wand2, X } from 'lucide-react';
+import { loadPokemonDetail } from '../data/dataStore';
+import { ALL_TYPES, computeDefenseMatchups } from '../data/typesChart';
+import { resolveHeldItem } from '../data/itemsCatalog';
+import { duel, makeFighter, type Fighter } from '../brain/battle';
+import { buildTeam, dexPool, threatPanel } from '../brain/team';
+import { getBuilds, variantOf } from '../brain/builds';
+import { emptyTeam, useApp, type Slot } from '../lib';
+import { slotFrom } from '../App';
+import { Empty, ItemTag, Modal, MoveTag, NumberField, PokemonPicker, Seg, Sprite, TypeChip } from '../ui';
+import { SetEditor, ZERO, useDetail } from './SlotEditor';
+import { exportTeam, importTeam } from './team-io';
+
+export async function fighterOf(s: Slot, level = 50): Promise<Fighter | null> {
+  const p = await loadPokemonDetail(s.pokemonId);
+  if (!p) return null;
+  return makeFighter(p, variantOf(p, s.variantKey), { ability: s.abilityId, item: s.itemId ? resolveHeldItem(s.itemId).enName : '', nature: s.nature || 'Hardy', evs: s.evs || ZERO, tera: s.tera, moves: s.moves }, s.level || level);
+}
+
+export default function TeamView() {
+  const { box, setBox, addToBox, addToTeam, team, teams, setTeams, patchTeam, db, dex, levelCap, go, toast, sendToCalc } = useApp();
+  const [picking, setPicking] = useState<'box' | number | null>(null);
+  const [edit, setEdit] = useState<number | null>(null);
+  const [io, setIo] = useState<'in' | 'out' | null>(null);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState('');
+  const [notes, setNotes] = useState<string[]>([]);
+  const [del, setDel] = useState(false);
+  const cancel = useRef(false);
+  useEffect(() => () => { cancel.current = true; }, []);
+
+  const setSlot = (i: number, s: Slot | null) => patchTeam((t) => ({ ...t, slots: t.slots.map((x, k) => (k === i ? s : x)) }));
+  const put = async (i: number, id: number, form: string) => {
+    const p = await loadPokemonDetail(id);
+    if (p) setSlot(i, slotFrom(p, form, getBuilds(p, variantOf(p, form), db, { levelCap })[0], box.find((b) => b.pokemonId === id && b.form === form)?.level));
+  };
+  const build = async (from: 'box' | 'dex') => {
+    cancel.current = false;
+    setNotes([]);
+    setBusy('Simulando duelos…');
+    try {
+      const pool = from === 'box' ? box.map((b) => ({ pokemonId: b.pokemonId, form: b.form })) : dexPool(dex, db, { legendaries: false });
+      const plan = await buildTeam(pool, [], dex, db, { levelCap, onProgress: (n) => setBusy(`Simulando duelos contra ameaças comuns… ${n}%`), cancelled: () => cancel.current });
+      const slots: (Slot | null)[] = [];
+      for (const m of plan.members) { const p = await loadPokemonDetail(m.pick.pokemonId); if (p) slots.push(slotFrom(p, m.pick.form, m.build, box.find((b) => b.pokemonId === m.pick.pokemonId && b.form === m.pick.form)?.level)); }
+      while (slots.length < 6) slots.push(null);
+      // nunca apaga um time montado: se já existe algo, cria outro
+      if (team.slots.some(Boolean)) { const t = { ...emptyTeam(from === 'box' ? 'Time da minha Box' : 'Time sugerido'), slots }; setTeams([...teams, t], t.id); }
+      else patchTeam((t) => ({ ...t, slots }));
+      setNotes(plan.notes);
+      toast('Time montado');
+    } finally { setBusy(''); }
+  };
+  const openOut = async () => { setText(await exportTeam(team.slots, db)); setIo('out'); };
+  const doImport = async () => {
+    const r = await importTeam(text, dex, db);
+    if (!r.slots.length) { toast('Não achei nenhum Pokémon nesse texto'); return; }
+    const slots = [...r.slots, null, null, null, null, null, null].slice(0, 6);
+    if (team.slots.some(Boolean)) { const t = { ...emptyTeam('Time importado'), slots }; setTeams([...teams, t], t.id); } else patchTeam((t) => ({ ...t, slots }));
+    setIo(null);
+    toast(r.unknown.length ? `Importado. Não reconheci: ${r.unknown.slice(0, 3).join(', ')}` : 'Time importado');
+  };
+  const editing = edit !== null ? team.slots[edit] : null;
+
+  return (
+    <section className="page">
+      <div className="block">
+        <div className="block-h"><h1>Minha Box</h1><span className="muted">{box.length ? `${box.length} Pokémon` : ''}</span><span className="spacer" />
+          <button type="button" className="btn" onClick={() => setPicking('box')}><Plus size={16} />Adicionar</button>
+          <button type="button" className="btn primary" disabled={!box.length || !!busy} onClick={() => void build('box')}><Wand2 size={16} />Montar time com a Box</button></div>
+        {box.length ? (
+          <ul className="boxgrid">{box.map((b) => <BoxCell key={b.uid} id={b.pokemonId} form={b.form} level={b.level} inTeam={team.slots.some((s) => s?.pokemonId === b.pokemonId)}
+            onAdd={() => void addToTeam(b.pokemonId, b.form)} onRemove={() => setBox((l) => l.filter((x) => x.uid !== b.uid))} />)}</ul>
+        ) : (
+          <Empty title="Coloque aqui os Pokémon que você tem">Com a Box preenchida, o app monta o time mais forte possível só com os seus. <button type="button" className="link" disabled={!!busy} onClick={() => void build('dex')}>Ou ver um time com qualquer Pokémon</button></Empty>
+        )}
+        {busy && <p className="busy" role="status">{busy}</p>}
+      </div>
+
+      <div className="block">
+        <div className="block-h teambar">
+          {teams.length > 1
+            ? <select aria-label="Time ativo" value={team.id} onChange={(e) => { setTeams(teams, e.target.value); setNotes([]); }}>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select> : null}
+          <input className="teamname" aria-label="Nome do time" value={team.name} maxLength={40} onChange={(e) => patchTeam((t) => ({ ...t, name: e.target.value }))} />
+          <span className="spacer" />
+          <button type="button" className="btn quiet" onClick={() => { const t = emptyTeam(`Time ${teams.length + 1}`); setTeams([...teams, t], t.id); setNotes([]); }}><Plus size={16} />Novo</button>
+          <button type="button" className="btn quiet" onClick={() => { setText(''); setIo('in'); }}><ClipboardPaste size={16} />Importar</button>
+          <button type="button" className="btn quiet" disabled={!team.slots.some(Boolean)} onClick={() => void openOut()}><Copy size={16} />Exportar</button>
+          <button type="button" className="btn quiet" aria-label="Apagar time" title="Apagar time" onClick={() => setDel(true)}><Trash2 size={16} /></button>
+        </div>
+        <div className="slots">
+          {team.slots.map((s, i) => s ? (
+            <article key={s.uid} className="slot" style={{ ['--t' as string]: `var(--t-${dex.find((p) => p.id === s.pokemonId)?.types[0]})` }}>
+              <button type="button" className="slot-main" onClick={() => setEdit(i)} aria-label={`Editar ${s.name}`}>
+                <SlotSprite s={s} size={84} /><b>{s.name}</b>{s.level ? <small>Nv. {s.level}</small> : null}
+              </button>
+              <div className="slot-item">{s.itemId ? <ItemTag name={s.itemId} /> : <span className="ghost">Sem item</span>}</div>
+              <div className="slot-moves">{s.moves.map((m, k) => (m ? <MoveTag key={k} id={m} /> : null))}</div>
+              <div className="slot-act">
+                <button type="button" className="icon-btn" title="Abrir na calculadora" aria-label={`${s.name} na calculadora`} onClick={() => void fighterOf(s).then((f) => f && sendToCalc(f, 'a'))}><Swords size={16} /></button>
+                <button type="button" className="icon-btn" title="Tirar do time" aria-label={`Tirar ${s.name}`} onClick={() => setSlot(i, null)}><X size={16} /></button>
+              </div>
+            </article>
+          ) : <button key={i} type="button" className="slot add" onClick={() => setPicking(i)}><Plus size={22} /><span>Adicionar</span></button>)}
+        </div>
+        {notes.length > 0 && <ul className="notes">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+      </div>
+      {team.slots.some(Boolean) && <Analysis slots={team.slots} />}
+
+      {picking === 'box' && <PokemonPicker title="Quais Pokémon você tem?" keepOpen chosen={new Set(box.map((b) => b.pokemonId))} onClose={() => setPicking(null)} onPick={(id, form) => { const n = dex.find((p) => p.id === id)?.name; toast(addToBox(id, form) ? `${n} foi para a Box` : `${n} já está na Box`); }} />}
+      {typeof picking === 'number' && <PokemonPicker title="Adicionar ao time" chosen={new Set(box.map((b) => b.pokemonId))} onClose={() => setPicking(null)} onPick={(id, form) => void put(picking, id, form)} />}
+      {editing && edit !== null && (
+        <Modal title="Editar" wide onClose={() => setEdit(null)}>
+          <SlotForm s={editing} onChange={(s) => setSlot(edit, s)} />
+          <div className="row end"><button type="button" className="btn quiet" onClick={() => go(`/pokemon/${editing.slug}`)}>Ver ficha</button><button type="button" className="btn primary" onClick={() => setEdit(null)}>Pronto</button></div>
+        </Modal>
+      )}
+      {io && (
+        <Modal title={io === 'in' ? 'Importar do Pokémon Showdown' : 'Exportar para o Pokémon Showdown'} onClose={() => setIo(null)}>
+          <textarea className="io" rows={14} value={text} readOnly={io === 'out'} spellCheck={false} aria-label="Time em texto" placeholder={'Garchomp @ Life Orb\nAbility: Rough Skin\n…'} onChange={(e) => setText(e.target.value)} onFocus={(e) => io === 'out' && e.target.select()} />
+          <div className="row end">{io === 'in' ? <button type="button" className="btn primary" disabled={!text.trim()} onClick={() => void doImport()}>Importar</button> : <button type="button" className="btn primary" onClick={() => void navigator.clipboard.writeText(text).then(() => toast('Time copiado'), () => toast('Selecione e copie com Ctrl+C'))}>Copiar</button>}</div>
+        </Modal>
+      )}
+      {del && (
+        <Modal title={`Apagar “${team.name}”?`} onClose={() => setDel(false)}>
+          <p>Isso não mexe na sua Box. O time não pode ser recuperado depois.</p>
+          <div className="row end"><button type="button" className="btn quiet" onClick={() => setDel(false)}>Cancelar</button><button type="button" className="btn danger" onClick={() => { const rest = teams.filter((t) => t.id !== team.id); const next = rest.length ? rest : [emptyTeam()]; setTeams(next, next[0].id); setDel(false); }}>Apagar time</button></div>
+        </Modal>
+      )}
+    </section>
+  );
+}
+
+function SlotSprite({ s, size }: { s: Slot; size: number }) {
+  const p = useDetail(s.pokemonId);
+  const v = p && variantOf(p, s.variantKey);
+  return <Sprite id={s.pokemonId} slug={v?.showdownSlug} isBase={s.variantKey === 'base'} shiny={s.shiny} size={size} name={s.name} />;
+}
+
+function BoxCell({ id, form, level, inTeam, onAdd, onRemove }: { id: number; form: string; level?: number; inTeam: boolean; onAdd: () => void; onRemove: () => void }) {
+  const { byId, go, setBox } = useApp();
+  const [lv, setLv] = useState(false);
+  const p = byId.get(id);
+  const label = form === 'base' ? '' : p?.formList?.find(([i]) => i === form)?.[1];
+  const d = useDetail(form === 'base' ? undefined : id);
+  if (!p) return null;
+  return (
+    <li className={`boxcell${inTeam ? ' in' : ''}`}>
+      <button type="button" className="boxcell-main" title={inTeam ? 'Já está no time' : 'Pôr no time'} onClick={onAdd}>
+        <Sprite id={id} slug={d ? variantOf(d, form).showdownSlug : undefined} isBase={form === 'base'} size={60} /><b>{p.name}</b><small>{[label, level && `Nv. ${level}`].filter(Boolean).join(' · ') || ' '}</small>
+      </button>
+      <div className="boxcell-act">
+        <button type="button" className="link" onClick={() => setLv(true)}>nível</button>
+        <button type="button" className="link" onClick={() => go(`/pokemon/${p.slug}`)}>ficha</button>
+        <button type="button" className="icon-btn" aria-label={`Tirar ${p.name} da Box`} title="Tirar da Box" onClick={onRemove}><X size={14} /></button>
+      </div>
+      {lv && <Modal title={`Nível do seu ${p.name}`} onClose={() => setLv(false)}><NumberField label="Nível" value={level || 50} min={1} max={100} onChange={(n) => setBox((l) => l.map((b) => (b.pokemonId === id && b.form === form ? { ...b, level: n } : b)))} /></Modal>}
+    </li>
+  );
+}
+
+function SlotForm({ s, onChange }: { s: Slot; onChange: (s: Slot) => void }) {
+  const p = useDetail(s.pokemonId);
+  if (!p) return <div className="boot small">Carregando…</div>;
+  return (
+    <>
+      <label className="check"><input type="checkbox" checked={!!s.shiny} onChange={(e) => onChange({ ...s, shiny: e.target.checked })} />Shiny</label>
+      <SetEditor p={p} set={{ variantKey: s.variantKey, abilityId: s.abilityId, itemId: s.itemId, nature: s.nature || 'Hardy', evs: s.evs || ZERO, tera: s.tera || null, moves: s.moves, level: s.level || 50 }}
+        onChange={(x) => onChange({ ...s, ...x })} />
+    </>
+  );
+}
+
+function Analysis({ slots }: { slots: (Slot | null)[] }) {
+  const { dex, db, sendToCalc } = useApp();
+  const [f, setF] = useState<Fighter[]>([]);
+  const [foes, setFoes] = useState<Fighter[]>([]);
+  const [tab, setTab] = useState<'types' | 'threats'>('types');
+  useEffect(() => { let on = true; Promise.all(slots.filter(Boolean).map((s) => fighterOf({ ...(s as Slot), level: 50 }))).then((x) => on && setF(x.filter(Boolean) as Fighter[])); return () => { on = false; }; }, [slots]);
+  useEffect(() => { if (tab === 'threats') threatPanel(dex, db).then(setFoes); }, [tab, dex, db]);
+  const mults = useMemo(() => f.map((x) => computeDefenseMatchups(x.types, x.ability).multipliers), [f]);
+  const rows = useMemo(() => ALL_TYPES.map((t) => { const x = mults.map((m) => m[t]); return { t, x, weak: x.filter((n) => n > 1).length, res: x.filter((n) => n < 1).length }; }).sort((a, b) => b.weak - b.res - (a.weak - a.res)), [mults]);
+  const vs = useMemo(() => (foes.length ? foes.map((foe) => { const r = f.map((m) => ({ m, d: duel(m, foe, db) })).sort((a, b) => b.d.score - a.d.score)[0]; return { foe, r }; }).sort((a, b) => (a.r?.d.score || 0) - (b.r?.d.score || 0)) : []), [foes, f, db]);
+  const fmt = (n: number) => (n === 0 ? '0' : n === 0.5 ? '½' : n === 0.25 ? '¼' : n === 1 ? '' : `${n}×`);
+  return (
+    <div className="block">
+      <div className="block-h"><h2>Análise</h2><span className="spacer" /><Seg label="Análise" value={tab} onChange={setTab} options={[['types', 'Defesa por tipo'], ['threats', 'Contra ameaças']]} /></div>
+      {tab === 'types' ? (
+        <div className="table-wrap"><table className="cover">
+          <thead><tr><th>Ataque</th>{f.map((m, i) => <th key={i}><Sprite id={m.id} slug={m.slug} isBase={m.slug === dex.find((p) => p.id === m.id)?.slug} size={32} name={m.name} mode="art" /></th>)}<th>Resumo</th></tr></thead>
+          <tbody>{rows.map(({ t, x, weak, res }) => (
+            <tr key={t}><td><TypeChip type={t} small /></td>{x.map((n, i) => <td key={i} className={n > 1 ? 'bad' : n < 1 ? 'good' : ''}>{fmt(n)}</td>)}
+              <td className={weak > res ? 'bad' : 'muted'}>{weak > res ? `${weak} fracos, ${res} resistem` : weak ? 'equilibrado' : 'tranquilo'}</td></tr>
+          ))}</tbody></table></div>
+      ) : (
+        <><p className="muted small">Seu melhor nome contra cada ameaça comum, no mano a mano, nível 50.</p>
+          <ul className="threats">{vs.map(({ foe, r }) => r && (
+            <li key={foe.slug}><button type="button" onClick={() => { sendToCalc(r.m, 'a'); sendToCalc(foe, 'b'); }} title="Abrir esse duelo na calculadora">
+              <Sprite id={foe.id} size={40} mode="art" /><span><b>{foe.name}</b><small>{r.d.score >= 50 ? `use ${r.m.name}` : `o menos pior é ${r.m.name}`}</small></span><em className={r.d.score >= 55 ? 'good' : r.d.score >= 40 ? '' : 'bad'}>{r.d.verdict}</em></button></li>
+          ))}</ul></>
+      )}
+    </div>
+  );
+}

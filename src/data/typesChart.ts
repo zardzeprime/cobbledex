@@ -37,7 +37,10 @@ export const TYPE_META: Record<PokemonType, TypeMeta> = {
   fairy:    { id: 'fairy',    pt: 'Fada',      en: 'Fairy',    short: 'FAD', color: '#f9a8d4', bg: 'rgba(244, 114, 182, 0.18)', border: 'rgba(244, 114, 182, 0.50)' }
 };
 
-export function getTypeLabel(type: PokemonType, lang: 'pt' | 'en' = 'pt'): string {
+let termLang: 'pt' | 'en' = 'en';
+export const setTermLang = (l: 'pt' | 'en') => { termLang = l; };
+
+export function getTypeLabel(type: PokemonType, lang: 'pt' | 'en' = termLang): string {
   return lang === 'en' ? TYPE_META[type].en : TYPE_META[type].pt;
 }
 

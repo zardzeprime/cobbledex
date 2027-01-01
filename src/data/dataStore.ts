@@ -5,17 +5,20 @@ import type {
   MovesDatabase,
   PokemonDetail
 } from '../types/pokemon';
+import type { SetsDatabase } from '../brain/builds';
+import type { DropItem } from '../brain/assistant';
 
 // Lightweight IndexedDB + strict LRU in-memory cache so CobbleDex boots
 // instantaneously even on unstable connections while keeping RAM tiny for Minecraft.
 const IDB_NAME = 'cobbledex-cache';
 const IDB_STORE = 'json';
-const DATA_SCHEMA_VERSION = 'v3.0';
+const DATA_SCHEMA_VERSION = 'v4.0';
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 
 function openCacheDb(): Promise<IDBDatabase | null> {
-  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  // No app de PC os arquivos já são locais: cache extra só gastaria disco.
+  if (typeof indexedDB === 'undefined' || (typeof window !== 'undefined' && 'cobble' in window)) return Promise.resolve(null);
   if (!dbPromise) {
     dbPromise = new Promise((resolve) => {
       try {
@@ -90,7 +93,7 @@ let biomesPromise: Promise<BiomeSummary[]> | null = null;
 let movesPromise: Promise<MovesDatabase> | null = null;
 let abilitiesPromise: Promise<AbilitiesDatabase> | null = null;
 
-const MAX_CHUNKS_IN_RAM = 2;
+const MAX_CHUNKS_IN_RAM = 3;
 const chunkCache = new Map<number, Record<string, PokemonDetail>>();
 const chunkInFlight = new Map<number, Promise<Record<string, PokemonDetail>>>();
 
@@ -133,6 +136,15 @@ export function loadAbilitiesDb(): Promise<AbilitiesDatabase> {
   return abilitiesPromise;
 }
 
+let setsPromise: Promise<SetsDatabase> | null = null;
+export function loadSetsDb(): Promise<SetsDatabase> {
+  return (setsPromise ??= fetchJsonCached<SetsDatabase>('/data/sets-db.json'));
+}
+let dropsPromise: Promise<DropItem[]> | null = null;
+export function loadDropsDb(): Promise<DropItem[]> {
+  return (dropsPromise ??= fetchJsonCached<DropItem[]>('/data/items-db.json'));
+}
+
 export function getGenerationForId(id: number): number {
   if (id <= 151) return 1;
   if (id <= 251) return 2;
@@ -173,86 +185,5 @@ export async function loadPokemonDetail(id: number): Promise<PokemonDetail | nul
     return chunk[String(id)] ?? null;
   } finally {
     chunkInFlight.delete(gen);
-  }
-}
-
-// Local preferences (tiny footprint in localStorage)
-const FAV_KEY = 'cobbledex:favorites';
-const RECENT_KEY = 'cobbledex:recent';
-const THEME_KEY = 'cobbledex:theme';
-const SPRITE_MODE_KEY = 'cobbledex:spriteMode';
-
-export type SpriteMode = 'cobblemon' | 'official' | 'animated';
-
-export function getStoredFavorites(): number[] {
-  try {
-    const raw = localStorage.getItem(FAV_KEY);
-    return raw ? (JSON.parse(raw) as number[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveFavorites(ids: number[]): void {
-  try {
-    localStorage.setItem(FAV_KEY, JSON.stringify(ids));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-export function getStoredRecent(): number[] {
-  try {
-    const raw = localStorage.getItem(RECENT_KEY);
-    return raw ? (JSON.parse(raw) as number[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function pushRecentPokemon(id: number): number[] {
-  const next = [id, ...getStoredRecent().filter((x) => x !== id)].slice(0, 8);
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-  } catch {
-    // Ignore
-  }
-  return next;
-}
-
-export function getStoredTheme(): 'dark' | 'light' {
-  try {
-    const v = localStorage.getItem(THEME_KEY);
-    if (v === 'light' || v === 'dark') return v;
-  } catch {
-    // Ignore
-  }
-  return 'dark';
-}
-
-export function saveTheme(theme: 'dark' | 'light'): void {
-  try {
-    localStorage.setItem(THEME_KEY, theme);
-  } catch {
-    // Ignore
-  }
-}
-
-export function getStoredSpriteMode(): SpriteMode {
-  try {
-    const v = localStorage.getItem(SPRITE_MODE_KEY);
-    if (v === 'cobblemon' || v === 'official' || v === 'animated') return v;
-    if (v === 'pixel') return 'animated';
-  } catch {
-    // Ignore
-  }
-  return 'cobblemon';
-}
-
-export function saveSpriteMode(mode: SpriteMode): void {
-  try {
-    localStorage.setItem(SPRITE_MODE_KEY, mode);
-  } catch {
-    // Ignore
   }
 }

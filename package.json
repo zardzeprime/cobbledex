@@ -1,27 +1,95 @@
 {
   "name": "cobbledex",
-  "version": "1.0.0",
+  "version": "4.0.0",
   "private": true,
-  "description": "CobbleDex — Pokédex PWA ultraleve e completa para Cobblemon e Cobbleverse",
+  "description": "Pokédex, builds, times e leitura de tela para Cobblemon e Cobbleverse",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "test": "vitest run",
+    "desktop": "npm run build && electron desktop/main.cjs",
+    "dist:win": "npm run build && electron-builder --win --publish never",
     "build:data": "node scripts/build-data.mjs",
+    "build:sprites": "node scripts/build-sprites.mjs",
     "build:icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
-    "lucide-react": "^0.511.0",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "@tesseract.js-data/eng": "^1.0.0",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
+    "@fontsource-variable/figtree": "^6.0.1",
     "@resvg/resvg-js": "^2.6.2",
+    "@smogon/calc": "^0.12.0",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^4.4.1",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "sharp": "^0.35.6",
     "typescript": "^5.8.3",
-    "vite": "^6.3.5"
+    "vite": "^6.3.5",
+    "vitest": "^5.1.2"
+  },
+  "main": "desktop/main.cjs",
+  "author": "zardzeprime",
+  "build": {
+    "appId": "app.cobbledex.desktop",
+    "productName": "CobbleDex",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "desktop/**",
+      "package.json",
+      "!node_modules/tesseract.js/dist/**",
+      "!node_modules/tesseract.js/docs/**",
+      "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+      "!node_modules/tesseract.js-core/*.wasm.js",
+      "!node_modules/tesseract.js-core/*-lstm.*"
+    ],
+    "asarUnpack": [
+      "node_modules/tesseract.js/**",
+      "node_modules/tesseract.js-core/**",
+      "node_modules/@tesseract.js-data/**",
+      "node_modules/{bmp-js,idb-keyval,is-url,node-fetch,regenerator-runtime,wasm-feature-detect,zlibjs,whatwg-url,tr46,webidl-conversions}/**"
+    ],
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "public/icons/icon-512.png"
+    },
+    "nsis": {
+      "artifactName": "CobbleDex-Instalador-${version}.exe",
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "CobbleDex-Portatil-${version}.exe"
+    }
   }
 }

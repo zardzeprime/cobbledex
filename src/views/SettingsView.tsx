@@ -1,0 +1,109 @@
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Download } from 'lucide-react';
+import { desktop, useApp, type DesktopConfig } from '../lib';
+import { NumberField, Seg } from '../ui';
+import { RELEASES } from './AssistantView';
+
+const Row = ({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) => <div className="set"><div><b>{title}</b>{hint && <small>{hint}</small>}</div><div className="set-c">{children}</div></div>;
+const Switch = ({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) => <button type="button" role="switch" aria-checked={on} aria-label={label} className="switch" onClick={() => onChange(!on)}><i /></button>;
+
+export default function SettingsView() {
+  const { settings, setSettings } = useApp();
+  return (
+    <section className="page narrow">
+      <h1>Ajustes</h1>
+      {desktop && <DesktopSettings />}
+      <div className="block">
+        <h2>Aparência</h2>
+        <Row title="Tema"><Seg label="Tema" value={settings.theme} onChange={(theme) => setSettings({ theme })} options={[['dark', 'Escuro'], ['light', 'Claro']]} /></Row>
+        <Row title="Nomes de golpes, habilidades e itens" hint="A explicação do que cada um faz fica sempre em português."><Seg label="Idioma dos nomes" value={settings.lang} onChange={(lang) => setSettings({ lang })} options={[['en', 'Inglês'], ['pt', 'Português']]} /></Row>
+        <Row title="Imagem dos Pokémon" hint="Se a escolhida não existir, aparece a próxima disponível."><Seg label="Imagem" value={settings.sprite} onChange={(sprite) => setSettings({ sprite })} options={[['cobblemon', 'Cobblemon'], ['animated', 'Animada'], ['art', 'Arte leve']]} /></Row>
+      </div>
+      <div className="block">
+        <h2>Regras do servidor</h2>
+        <Row title="Limite de nível" hint="Builds e times só usam golpes liberados até esse nível."><Switch label="Limite de nível" on={settings.capOn} onChange={(capOn) => setSettings({ capOn })} />{settings.capOn && <NumberField label="Nível" value={settings.cap} min={5} max={100} onChange={(cap) => setSettings({ cap })} />}</Row>
+        <Row title="Gerações na Pokédex"><div className="row wrap">{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => <button key={g} type="button" className="chip" aria-pressed={settings.gens.includes(g)} onClick={() => { const n = settings.gens.includes(g) ? settings.gens.filter((x) => x !== g) : [...settings.gens, g].sort(); if (n.length) setSettings({ gens: n }); }}>{g}ª</button>)}</div></Row>
+      </div>
+      {!desktop && <OfflineAndDownload />}
+      <p className="muted small">Dados do Cobblemon e do Cobbleverse, sets do Pokémon Showdown e cálculo de dano da @smogon/calc. Projeto de fã, sem ligação com Nintendo, The Pokémon Company ou Cobblemon.</p>
+    </section>
+  );
+}
+
+function OfflineAndDownload() {
+  const [st, setSt] = useState<{ n: number; total: number; ready: boolean } | null>(null);
+  const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
+  useEffect(() => {
+    if (!sw) return;
+    const on = (e: MessageEvent) => { if (/OFFLINE_STATUS|PRECACHE_PROGRESS/.test(e.data?.type)) setSt({ n: e.data.cachedCount, total: e.data.total, ready: e.data.ready }); };
+    sw.addEventListener('message', on);
+    void sw.ready.then((r) => r.active?.postMessage({ type: 'CHECK_OFFLINE_STATUS' }));
+    return () => sw.removeEventListener('message', on);
+  }, [sw]);
+  return (
+    <div className="block"><h2>Neste aparelho</h2>
+      <Row title="Usar sem internet" hint={st?.ready ? 'Todos os dados já estão salvos.' : st ? `${st.n} de ${st.total} arquivos salvos.` : 'Salva a Pokédex inteira no navegador.'}><button type="button" className="btn" disabled={!st || st.ready} onClick={() => void sw?.ready.then((r) => r.active?.postMessage({ type: 'PRECACHE_ALL_DATA' }))}>{st?.ready ? 'Pronto' : 'Salvar tudo'}</button></Row>
+      <Row title="Versão para PC" hint="Lê a tela do jogo e mostra quem usar. Não é mod."><a className="btn primary" href={RELEASES} target="_blank" rel="noreferrer"><Download size={16} />Baixar</a></Row></div>
+  );
+}
+
+function KeyField({ value, onChange }: { value: string; onChange: (k: string) => void }) {
+  const [on, setOn] = useState(false);
+  const key = (e: KeyboardEvent) => {
+    if (!on) return;
+    e.preventDefault();
+    if (e.key === 'Escape') { setOn(false); return; }
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+    const base = /^F\d{1,2}$/.test(e.key) ? e.key : /^[a-z0-9]$/i.test(e.key) ? e.key.toUpperCase() : '';
+    const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
+    // letra sozinha roubaria a tecla do jogo
+    if (!base || (base.length === 1 && !mods.some((m) => m !== 'Shift'))) return;
+    onChange([...mods, base].join('+'));
+    setOn(false);
+  };
+  return <button type="button" className="btn keyf" onClick={() => setOn(true)} onBlur={() => setOn(false)} onKeyDown={key}>{on ? 'Aperte a tecla…' : value}</button>;
+}
+
+function DesktopSettings() {
+  const { toast } = useApp();
+  const [c, setC] = useState<DesktopConfig | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
+  const [displays, setDisplays] = useState<{ id: string; label: string }[]>([]);
+  const [models, setModels] = useState<string[] | null>(null);
+  const [mem, setMem] = useState(0);
+  const [img, setImg] = useState<string | null>(null);
+  useEffect(() => {
+    void desktop!.getConfig().then(setC);
+    void desktop!.setConfig({}).then((r) => setFailed(r.failedKeys));
+    void desktop!.displays().then(setDisplays);
+    void desktop!.llmModels().then(setModels);
+    const m = () => void desktop!.memory().then(setMem);
+    m();
+    const t = setInterval(m, 5000);
+    const off = desktop!.onConfig(setC);
+    return () => { clearInterval(t); off(); };
+  }, []);
+  if (!c) return null;
+  const up = async (p: Partial<DesktopConfig>) => { const r = await desktop!.setConfig(p); setC(r.config); setFailed(r.failedKeys); if (r.failedKeys.length) toast(`${r.failedKeys.join(' e ')} já está em uso por outro programa`); };
+  return (
+    <>
+      <div className="block">
+        <h2>Leitura da tela</h2>
+        {failed.length > 0 && <p className="bad">{failed.join(' e ')} já está em uso por outro programa. Escolha outra tecla.</p>}
+        <Row title="Ler a tela" hint="Funciona com o jogo em foco."><KeyField value={c.hotkeyScan} onChange={(k) => void up({ hotkeyScan: k })} /></Row>
+        <Row title="Mostrar ou esconder o painel"><KeyField value={c.hotkeyOverlay} onChange={(k) => void up({ hotkeyOverlay: k })} /></Row>
+        {displays.length > 1 && <Row title="Monitor do jogo"><select value={c.display} onChange={(e) => void up({ display: e.target.value })}><option value="">Principal</option>{displays.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</select></Row>}
+        <Row title="Ler sozinho" hint="Olha a tela de tempos em tempos e só faz a leitura completa quando algo muda. Gasta mais que o atalho."><Switch label="Ler sozinho" on={c.auto} onChange={(auto) => void up({ auto })} />{c.auto && <NumberField label="Segundos" value={c.autoSeconds} min={2} max={30} onChange={(autoSeconds) => void up({ autoSeconds })} />}</Row>
+        <Row title="Conferir o que ele vê" hint="O painel não aparece por cima do Minecraft em tela cheia exclusiva. Use janela maximizada ou sem borda."><button type="button" className="btn" onClick={() => void desktop!.preview().then((i) => { setImg(i); if (!i) toast('O sistema não deixou capturar a tela'); })}>Ver captura</button></Row>
+        {img && <img className="preview" src={img} alt="Captura atual da tela" />}
+      </div>
+      <div className="block">
+        <h2>Neste PC</h2>
+        <Row title="Abrir junto com o Windows" hint="Fica só na bandeja, perto do relógio."><Switch label="Abrir junto com o Windows" on={c.startup} onChange={(startup) => void up({ startup })} /></Row>
+        <Row title="Memória em uso" hint="Fechar esta janela libera a maior parte; os atalhos continuam funcionando."><b>{mem ? `${mem} MB` : '…'}</b></Row>
+        <Row title="Conversa livre com Ollama" hint={models === null ? 'Procurando o Ollama…' : models.length ? 'Opcional. Um modelo local comenta as respostas. Usa bem mais memória enquanto escreve.' : 'Opcional. Instale o Ollama (ollama.com) e baixe um modelo para ligar. O assistente já funciona sem ele.'}>
+          {models && models.length > 0 ? <><Switch label="Usar Ollama" on={c.llm} onChange={(llm) => void up({ llm, llmModel: c.llmModel || models[0] })} />{c.llm && <select value={c.llmModel} onChange={(e) => void up({ llmModel: e.target.value })}>{models.map((m) => <option key={m}>{m}</option>)}</select>}</> : <button type="button" className="btn" onClick={() => { setModels(null); void desktop!.llmModels().then(setModels); }}>Procurar de novo</button>}</Row>
+      </div>
+    </>
+  );
+}

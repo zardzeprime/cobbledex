@@ -1,8 +1,8 @@
-const CACHE_VERSION = 'v3.0.0';
+const CACHE_VERSION = 'v4.0.0';
 const SHELL_CACHE = `cobbledex-shell-${CACHE_VERSION}`;
 const DATA_CACHE = `cobbledex-data-${CACHE_VERSION}`;
 const SPRITE_CACHE = `cobbledex-sprites-${CACHE_VERSION}`;
-const MAX_SPRITE_ENTRIES = 420;
+const MAX_SPRITE_ENTRIES = 1800;
 
 const CORE_SHELL_ASSETS = [
   '/',
@@ -15,7 +15,11 @@ const CORE_SHELL_ASSETS = [
 
 const CORE_DATA_ASSETS = [
   '/data/dex-index.json',
-  '/data/biomes-db.json'
+  '/data/biomes-db.json',
+  '/data/moves-db.json',
+  '/data/abilities-db.json',
+  '/data/sets-db.json',
+  '/data/items-db.json'
 ];
 
 const ALL_DATA_FILES = [
@@ -23,6 +27,8 @@ const ALL_DATA_FILES = [
   '/data/biomes-db.json',
   '/data/moves-db.json',
   '/data/abilities-db.json',
+  '/data/sets-db.json',
+  '/data/items-db.json',
   '/data/chunks/gen-1.json',
   '/data/chunks/gen-2.json',
   '/data/chunks/gen-3.json',

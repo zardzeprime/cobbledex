@@ -1,0 +1,34 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+const on = (channel, cb) => {
+  const f = (_e, v) => cb(v);
+  ipcRenderer.on(channel, f);
+  return () => ipcRenderer.off(channel, f);
+};
+let asks = 0;
+
+contextBridge.exposeInMainWorld('cobble', {
+  version: process.versions.electron,
+  scan: () => ipcRenderer.invoke('scan'),
+  onScan: (cb) => {
+    void ipcRenderer.invoke('last-scan').then((r) => r && cb(r)); // janela aberta depois da leitura
+    return on('scan', cb);
+  },
+  onStatus: (cb) => on('status', cb),
+  getConfig: () => ipcRenderer.invoke('config'),
+  setConfig: (c) => ipcRenderer.invoke('set-config', c),
+  onConfig: (cb) => on('config', cb),
+  displays: () => ipcRenderer.invoke('displays'),
+  preview: () => ipcRenderer.invoke('preview'),
+  toggleOverlay: (v) => ipcRenderer.send('overlay', v),
+  resizeOverlay: (h) => ipcRenderer.send('overlay-height', h),
+  openMain: (path) => ipcRenderer.send('open', path),
+  onNavigate: (cb) => on('navigate', cb),
+  memory: () => ipcRenderer.invoke('memory'),
+  llmModels: () => ipcRenderer.invoke('llm-models'),
+  llmAsk: (messages, onToken) => {
+    const id = ++asks;
+    const off = on(`llm-${id}`, onToken);
+    return ipcRenderer.invoke('llm-ask', id, messages).finally(off);
+  }
+});

@@ -31,7 +31,7 @@
       ]
     },
     {
-      "source": "/icons/(.*)",
+      "source": "/(icons|sprites)/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=2592000" }
       ]
@@ -39,7 +39,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|data/|icons/|sw\\.js|manifest\\.json|favicon\\.svg|robots\\.txt).*)",
+      "source": "/((?!assets/|data/|icons/|sprites/|sw\\.js|manifest\\.json|favicon\\.svg|robots\\.txt).*)",
       "destination": "/index.html"
     }
   ]

@@ -518,7 +518,47 @@ export const HELD_ITEMS_CATALOG: HeldItemInfo[] = [
     category: 'Assinatura',
     effectPt: 'Concede forma Pedra/Planta a Ogerpon, habilidade Sturdy e +20% de dano em todos os golpes.',
     effectEn: 'Grants Ogerpon Grass/Rock typing, Sturdy, and a 1.2× boost to all attacks.'
-  }
+  },
+  { id: 'silkscarf', enName: 'Silk Scarf', ptName: 'Lenço de Seda', spriteSlug: 'silk-scarf', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Normal.', effectEn: '' },
+  { id: 'charcoal', enName: 'Charcoal', ptName: 'Carvão', spriteSlug: 'charcoal', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Fire.', effectEn: '' },
+  { id: 'mysticwater', enName: 'Mystic Water', ptName: 'Água Mística', spriteSlug: 'mystic-water', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Water.', effectEn: '' },
+  { id: 'magnet', enName: 'Magnet', ptName: 'Ímã', spriteSlug: 'magnet', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Electric.', effectEn: '' },
+  { id: 'miracleseed', enName: 'Miracle Seed', ptName: 'Semente Milagrosa', spriteSlug: 'miracle-seed', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Grass.', effectEn: '' },
+  { id: 'nevermeltice', enName: 'Never-Melt Ice', ptName: 'Gelo Eterno', spriteSlug: 'never-melt-ice', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Ice.', effectEn: '' },
+  { id: 'blackbelt', enName: 'Black Belt', ptName: 'Faixa Preta', spriteSlug: 'black-belt', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Fighting.', effectEn: '' },
+  { id: 'poisonbarb', enName: 'Poison Barb', ptName: 'Farpa Venenosa', spriteSlug: 'poison-barb', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Poison.', effectEn: '' },
+  { id: 'softsand', enName: 'Soft Sand', ptName: 'Areia Macia', spriteSlug: 'soft-sand', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Ground.', effectEn: '' },
+  { id: 'sharpbeak', enName: 'Sharp Beak', ptName: 'Bico Afiado', spriteSlug: 'sharp-beak', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Flying.', effectEn: '' },
+  { id: 'twistedspoon', enName: 'Twisted Spoon', ptName: 'Colher Torta', spriteSlug: 'twisted-spoon', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Psychic.', effectEn: '' },
+  { id: 'silverpowder', enName: 'Silver Powder', ptName: 'Pó de Prata', spriteSlug: 'silver-powder', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Bug.', effectEn: '' },
+  { id: 'hardstone', enName: 'Hard Stone', ptName: 'Pedra Dura', spriteSlug: 'hard-stone', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Rock.', effectEn: '' },
+  { id: 'spelltag', enName: 'Spell Tag', ptName: 'Talismã', spriteSlug: 'spell-tag', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Ghost.', effectEn: '' },
+  { id: 'dragonfang', enName: 'Dragon Fang', ptName: 'Presa de Dragão', spriteSlug: 'dragon-fang', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Dragon.', effectEn: '' },
+  { id: 'blackglasses', enName: 'Black Glasses', ptName: 'Óculos Escuros', spriteSlug: 'black-glasses', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Dark.', effectEn: '' },
+  { id: 'metalcoat', enName: 'Metal Coat', ptName: 'Revestimento Metálico', spriteSlug: 'metal-coat', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Steel.', effectEn: '' },
+  { id: 'fairyfeather', enName: 'Fairy Feather', ptName: 'Pena de Fada', spriteSlug: 'fairy-feather', category: 'Ofensivo', effectPt: '+20% no dano dos golpes do tipo Fairy.', effectEn: '' },
+  { id: 'passhoberry', enName: 'Passho Berry', ptName: 'Baga Passho', spriteSlug: 'passho-berry', category: 'Berry', effectPt: 'Corta pela metade um golpe super efetivo do tipo Water (uso único).', effectEn: '' },
+  { id: 'wacanberry', enName: 'Wacan Berry', ptName: 'Baga Wacan', spriteSlug: 'wacan-berry', category: 'Berry', effectPt: 'Corta pela metade um golpe super efetivo do tipo Electric (uso único).', effectEn: '' },
+  { id: 'rindoberry', enName: 'Rindo Berry', ptName: 'Baga Rindo', spriteSlug: 'rindo-berry', category: 'Berry', effectPt: 'Corta pela metade um golpe super efetivo do tipo Grass (uso único).', effectEn: '' },
+  { id: 'kebiaberry', enName: 'Kebia Berry', ptName: 'Baga Kebia', spriteSlug: 'kebia-berry', category: 'Berry', effectPt: 'Corta pela metade um golpe super efetivo do tipo Poison (uso único).', effectEn: '' },
+  { id: 'cobaberry', enName: 'Coba Berry', ptName: 'Baga Coba', spriteSlug: 'coba-berry', category: 'Berry', effectPt: 'Corta pela metade um golpe super efetivo do tipo Flying (uso único).', effectEn: '' },
+  { id: 'payapaberry', enName: 'Payapa Berry', ptName: 'Baga Payapa', spriteSlug: 'payapa-berry', category: 'Berry', effectPt: 'Corta pela metade um golpe super efetivo do tipo Psychic (uso único).', effectEn: '' },
+  { id: 'tangaberry', enName: 'Tanga Berry', ptName: 'Baga Tanga', spriteSlug: 'tanga-berry', category: 'Berry', effectPt: 'Corta pela metade um golpe super efetivo do tipo Bug (uso único).', effectEn: '' },
+  { id: 'chartiberry', enName: 'Charti Berry', ptName: 'Baga Charti', spriteSlug: 'charti-berry', category: 'Berry', effectPt: 'Corta pela metade um golpe super efetivo do tipo Rock (uso único).', effectEn: '' },
+  { id: 'kasibberry', enName: 'Kasib Berry', ptName: 'Baga Kasib', spriteSlug: 'kasib-berry', category: 'Berry', effectPt: 'Corta pela metade um golpe super efetivo do tipo Ghost (uso único).', effectEn: '' },
+  { id: 'habanberry', enName: 'Haban Berry', ptName: 'Baga Haban', spriteSlug: 'haban-berry', category: 'Berry', effectPt: 'Corta pela metade um golpe super efetivo do tipo Dragon (uso único).', effectEn: '' },
+  { id: 'colburberry', enName: 'Colbur Berry', ptName: 'Baga Colbur', spriteSlug: 'colbur-berry', category: 'Berry', effectPt: 'Corta pela metade um golpe super efetivo do tipo Dark (uso único).', effectEn: '' },
+  { id: 'babiriberry', enName: 'Babiri Berry', ptName: 'Baga Babiri', spriteSlug: 'babiri-berry', category: 'Berry', effectPt: 'Corta pela metade um golpe super efetivo do tipo Steel (uso único).', effectEn: '' },
+  { id: 'roseliberry', enName: 'Roseli Berry', ptName: 'Baga Roseli', spriteSlug: 'roseli-berry', category: 'Berry', effectPt: 'Corta pela metade um golpe super efetivo do tipo Fairy (uso único).', effectEn: '' },
+  { id: 'chestoberry', enName: 'Chesto Berry', ptName: 'Baga Chesto', spriteSlug: 'chesto-berry', category: 'Berry', effectPt: 'Acorda o usuário na hora. Combo clássico com Rest.', effectEn: '' },
+  { id: 'powerherb', enName: 'Power Herb', ptName: 'Erva Poderosa', spriteSlug: 'power-herb', category: 'Utilidade', effectPt: 'Golpes que carregam um turno (Meteor Beam, Solar Beam) saem na hora, uma vez.', effectEn: '' },
+  { id: 'souldew', enName: 'Soul Dew', ptName: 'Orvalho da Alma', spriteSlug: 'soul-dew', category: 'Assinatura', effectPt: 'Latios e Latias: +20% em golpes Psychic e Dragon.', effectEn: '' },
+  { id: 'flyinggem', enName: 'Flying Gem', ptName: 'Joia Voadora', spriteSlug: 'flying-gem', category: 'Ofensivo', effectPt: '+30% no primeiro golpe Flying; depois some, dobrando Acrobatics.', effectEn: '' },
+  { id: 'kingsrock', enName: "King's Rock", ptName: 'Pedra do Rei', spriteSlug: 'kings-rock', category: 'Utilidade', effectPt: '10% de chance de fazer o alvo recuar (flinch) a cada golpe.', effectEn: '' },
+  { id: 'terrainextender', enName: 'Terrain Extender', ptName: 'Extensor de Terreno', spriteSlug: 'terrain-extender', category: 'Utilidade', effectPt: 'Terrains duram 8 turnos em vez de 5.', effectEn: '' },
+  { id: 'ejectbutton', enName: 'Eject Button', ptName: 'Botão de Ejeção', spriteSlug: 'eject-button', category: 'Utilidade', effectPt: 'Ao levar um golpe, troca imediatamente por um aliado.', effectEn: '' },
+  { id: 'redcard', enName: 'Red Card', ptName: 'Cartão Vermelho', spriteSlug: 'red-card', category: 'Utilidade', effectPt: 'Quem te acerta é forçado a trocar.', effectEn: '' },
+  { id: 'stickybarb', enName: 'Sticky Barb', ptName: 'Farpa Grudenta', spriteSlug: 'sticky-barb', category: 'Utilidade', effectPt: 'Tira HP por turno e gruda em quem encostar; bom com Magic Guard ou Trick.', effectEn: '' },
 ];
 
 const ITEM_BY_KEY = new Map<string, HeldItemInfo>();
@@ -537,7 +577,7 @@ export function toItemKey(str: string): string {
 }
 
 export function getItemSpriteUrl(spriteSlug: string): string {
-  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${spriteSlug}.png`;
+  return `/sprites/items/${spriteSlug}.png`;
 }
 
 export function resolveHeldItem(rawNameOrId: string, customReason?: string): HeldItemInfo {

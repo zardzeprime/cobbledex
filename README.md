@@ -1,41 +1,74 @@
 # CobbleDex
 
-Pokédex PWA instalável, ultraleve, rápida e offline, inspirada na **Cobblepedia** e voltada para jogadores de **Cobblemon** e do modpack **Cobbleverse**.
+Pokédex, builds, times e calculadoras para **Cobblemon** e **Cobbleverse**. Funciona no navegador, como PWA sem internet, e como programa de PC que lê a tela do jogo.
 
-## Principais Recursos
+Site: https://cobbledex-weld.vercel.app
 
-- **PWA Instalável & Ultraleve (PC e Celular):** `manifest.json` completo com ícones em múltiplos tamanhos (`72px` a `512px`, `maskable` e `apple-touch-icon`), abertura em janela dedicada (`display: standalone`), Service Worker com cache inteligente em camadas e baixo consumo de RAM para rodar ao lado do Minecraft.
-- **Funcionamento Offline Completo:** índice mestre, biomas e chunks por geração (1.025 Pokémon) podem ser salvos no cache com 1 clique no botão **Baixar Offline**.
-- **Busca Instantânea & Filtros Ágeis:** pesquise por **nome**, **número** (`#0006`), **tipo** (PT/EN) ou **bioma do Minecraft** (ex.: `Selva`, `Deep Dark`, `Basalt`, `The End`), além de filtros por Geração, Raridade, Mega Evoluções, Formas Regionais, Lendários/Míticos, Iniciais e Favoritos.
-- **Sprites com Prioridade Cobblemon + Fallback Automático:** prioriza os sprites/renders oficiais do Cobblemon (`cobblemon.tools`) e faz fallback automático para Pokémon Showdown HOME/Dex e PokéAPI (incluindo versões Shiny e formas especiais).
-- **Seletor Completo de Variantes:** alterne entre Normal, ✨ Shiny, Formas Regionais (Alola, Galar, Hisui, Paldea), Mega Evoluções (incluindo Megas do Cobbleverse), Formas Especiais/Gmax e simulação de **Tera Type**.
-- **Ficha Completa:** status base com barras visuais, habilidades (incluindo Ocultas/HA com simulação defensiva), tabela de fraquezas e resistências (4× / 2× / 0.5× / 0.25× / 0×), tamanhos mínimo e máximo (XXS–XXL em metros e blocos do Minecraft) e linha evolutiva completa do Cobblemon/Cobbleverse (nível exato, pedras/itens, Linking Cord, amizade ≥ 160, horário, bioma e condições especiais).
-- **Aba de Ataques Completa:** separada por **Nível**, **Evolução**, **TM**, **Egg Moves** e **Tutor/Especial**, com busca e filtros por Tipo e Categoria (Físico, Especial, Status) + marcação STAB.
-- **Aba de Spawn Estilo Cobblepedia:** combina os arquivos oficiais de spawn do Cobblemon com a tabela oficial e guias de Lendários/Míticos/Formas Especiais da Wiki do Cobbleverse (incluindo comandos `/locate structure` copiáveis e drops no Minecraft).
-- **Otimização & Competitivo Automático:** gera build competitiva ideal para qualquer Pokémon e variante — melhores golpes reais, Item Segurado (ou Mega Stone), Nature, distribuição de EVs (com projeção Nv. 50 / Nv. 100), Habilidade, recomendações de Tera Type (Ofensivo e Defensivo), análise de cobertura contra fraquezas e exportação 1-clique para Pokémon Showdown.
+## O que faz
 
-## Desenvolvimento Local
+- **Pokédex**: 1.025 Pokémon e suas formas, com fraquezas, golpes, habilidades, evolução, onde nasce, drops, montaria e chance de captura.
+- **Builds**: sets dos times do Pokémon Showdown, filtrados pelo que o Cobblemon ensina. Quem não tem set competitivo recebe um montado a partir dos golpes que aprende.
+- **Box e Time**: marque os Pokémon que você tem e o app simula duelos contra 30 ameaças comuns para montar o melhor time só com eles. Importa e exporta no formato do Showdown.
+- **Calculadoras**: dano (`@smogon/calc`), status e IVs, captura (fórmula e bolas copiadas do código do Cobblemon) e tipos.
+- **Itens**: para que serve cada item de batalha, Mega Stones e quem dropa o quê.
+- **Assistente**: entende perguntas em português, como "monta um time com minha box" ou "onde acho Larvitar?".
+
+Nomes de golpes, habilidades, itens e tipos aparecem em inglês, com explicação em português. Dá para trocar em Ajustes.
+
+## App de PC (Windows)
+
+Baixe em [Releases](https://github.com/zardzeprime/cobbledex/releases/latest).
+
+| Tecla | O que faz |
+| --- | --- |
+| `F9` | Lê a tela e mostra quem usar contra o adversário |
+| `F10` | Mostra ou esconde o painel por cima do jogo |
+
+- **Não é mod.** Só olha a imagem da tela, como um print. Não abre nem altera o Minecraft, e a imagem não sai do PC.
+- **Use o jogo em janela maximizada ou sem borda.** Em tela cheia exclusiva o painel não aparece por cima.
+- **Gasta pouco parado.** Sem o modo "Ler sozinho", ele só trabalha quando você aperta F9. O leitor sai da memória após 45 s, e fechar a janela deixa só o ícone perto do relógio.
+- O instalador não tem assinatura digital, então o Windows avisa que o editor é desconhecido.
+- Confira se o seu servidor permite ferramentas de consulta durante batalhas contra outros jogadores.
+
+### O que é a "IA"
+
+O assistente é um sistema especialista: regras, dados do jogo e simulação de batalha, rodando localmente. Por isso responde na hora e não inventa. A leitura da tela usa o Tesseract, um reconhecedor de texto por rede neural, também local.
+
+Para conversa livre, ligue em Ajustes um modelo do [Ollama](https://ollama.com) instalado no seu PC. É opcional e usa bem mais memória.
+
+## Desenvolvimento
+
+Requer Node 22.12 ou mais novo.
 
 ```bash
 npm install
-npm run dev
+npm run dev        # site
+npm run desktop    # app de PC
+npm test
+npm run dist:win   # gera os .exe em release/
 ```
 
-## Build de Produção
+O workflow `.github/workflows/desktop.yml` testa e gera os `.exe` no Windows a cada push. Na `main`, publica em Releases a versão do `package.json` que ainda não existir: suba a versão para lançar outra.
+
+### Onde fica cada coisa
+
+- `src/brain/`: builds, duelos, montagem de time, assistente e interpretação da tela. Sem interface, coberto por `tests/`.
+- `src/views/`: as telas.
+- `desktop/`: janelas, atalhos, captura e OCR do app de PC.
+- `public/data/`: dados gerados.
+
+### Atualizar os dados
+
+Nesta ordem, porque o segundo passo completa o primeiro:
 
 ```bash
-npm run build
-npm run preview
+npm run build:data
+node scripts/build-extras.mjs <pasta random-battles do pokemon-showdown> <pasta com en_us.json e pt_br.json do Cobblemon>
+npm run build:sprites
 ```
 
-## Deploy na Vercel
+## Créditos
 
-O projeto já inclui `vercel.json` com rewrites SPA e headers otimizados para Service Worker, `manifest.json` e chunks de dados. Basta conectar este repositório na [Vercel](https://vercel.com) com framework **Vite**.
+[Cobblemon](https://cobblemon.com), [Cobbleverse (Lumyverse)](https://www.lumyverse.com/cobbleverse/), [Pokémon Showdown](https://pokemonshowdown.com), [PokéAPI](https://pokeapi.co) e [Tesseract.js](https://github.com/naptha/tesseract.js).
 
-## Fontes & Créditos
-
-- [Cobblemon Wiki & Repositório Oficial](https://wiki.cobblemon.com/)
-- [Cobbleverse Wiki (Lumyverse)](https://www.lumyverse.com/cobbleverse/)
-- [PokéAPI](https://pokeapi.co/) & [Pokémon Showdown](https://play.pokemonshowdown.com/)
-
-> Projeto independente feito por fãs. Pokémon é marca registrada da Nintendo / Creatures Inc. / GAME FREAK inc. Minecraft é marca registrada da Mojang AB.
+Projeto de fã, sem ligação com Nintendo, Creatures, GAME FREAK, Mojang ou Cobblemon.

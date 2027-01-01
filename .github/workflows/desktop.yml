@@ -1,0 +1,48 @@
+name: App de PC
+
+# Em qualquer branch: testa e gera o instalador como artefato.
+# Na main: publica a versão do package.json em Releases, se ela ainda não existir.
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:win
+      - name: Testar o app empacotado
+        shell: pwsh
+        run: |
+          $img = "$pwd\tests\fixtures\batalha-s2.png"
+          $env:COBBLEDEX_SMOKE = $img
+          $p = Start-Process release\win-unpacked\CobbleDex.exe -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'O app não respondeu em 60 s' }
+          Get-Content "$img.txt"
+          if ($p.ExitCode -ne 0) { throw "O autoteste falhou ($($p.ExitCode))" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CobbleDex-Windows
+          path: release/*.exe
+          compression-level: 0
+      - name: Publicar versão
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="v$(node -p "require('./package.json').version")"
+          if gh release view "$v" >/dev/null 2>&1; then echo "$v já publicada"; exit 0; fi
+          gh release create "$v" release/*.exe --target "$GITHUB_SHA" --title "CobbleDex $v" \
+            --notes "Baixe o **Instalador** (recomendado) ou a versão **Portátil**, que abre sem instalar. O Windows pode avisar que o editor é desconhecido: clique em Mais informações e Executar assim mesmo."

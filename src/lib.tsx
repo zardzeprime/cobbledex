@@ -1,0 +1,149 @@
+import { createContext, useContext } from 'react';
+import type { BrainDb } from './brain/builds';
+import type { DropItem } from './brain/assistant';
+import type { Fighter } from './brain/battle';
+import type { Six } from './brain/builds';
+import type { DexIndexItem, PokemonType } from './types/pokemon';
+
+/* ---------- configurações ---------- */
+export type SpriteMode = 'cobblemon' | 'animated' | 'art';
+export interface Settings {
+  theme: 'dark' | 'light';
+  lang: 'en' | 'pt'; // idioma dos nomes de golpes, habilidades, itens e tipos
+  sprite: SpriteMode;
+  gens: number[];
+  capOn: boolean;
+  cap: number;
+}
+export const DEFAULT_SETTINGS: Settings = { theme: 'dark', lang: 'en', sprite: 'cobblemon', gens: [1, 2, 3, 4, 5, 6, 7, 8, 9], capOn: false, cap: 50 };
+
+export function load<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(`cobbledex:${key}`);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+export function save(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(`cobbledex:${key}`, JSON.stringify(value));
+  } catch {
+    /* sem espaço: segue só em memória */
+  }
+}
+
+/* ---------- box e times ---------- */
+export interface Owned { uid: string; pokemonId: number; form: string; level?: number }
+/** Mantém o formato salvo pela versão 3, com os campos novos opcionais. */
+export interface Slot {
+  uid: string;
+  pokemonId: number;
+  slug: string;
+  name: string;
+  variantKey: string;
+  shiny?: boolean;
+  abilityId: string;
+  itemId: string; // id ou nome em inglês
+  moves: string[];
+  level?: number;
+  nature?: string;
+  evs?: Six;
+  tera?: PokemonType | null;
+}
+export interface Team { id: string; name: string; slots: (Slot | null)[]; updatedAt: number }
+export const uid = () => Math.random().toString(36).slice(2, 10);
+export const emptyTeam = (name = 'Time principal'): Team => ({ id: `team-${uid()}`, name, slots: [null, null, null, null, null, null], updatedAt: Date.now() });
+export function loadTeams(): Team[] {
+  const t = load<Team[]>('teams:v3', []);
+  return Array.isArray(t) && t.length ? t.map((x) => ({ ...x, slots: Array.from({ length: 6 }, (_, i) => x.slots?.[i] ?? null) })) : [emptyTeam()];
+}
+
+/* ---------- rotas ---------- */
+export type View = 'dex' | 'team' | 'calc' | 'items' | 'ai' | 'settings' | 'overlay';
+export interface Route { view: View; slug?: string; tab?: string }
+export function parseRoute(): Route {
+  const [, a = '', b = '', c] = window.location.pathname.toLowerCase().split('/');
+  if (a === 'pokemon' && b) return { view: 'dex', slug: decodeURIComponent(b), tab: c };
+  if (a === 'time' || a === 'teambuilder') return { view: 'team' };
+  if (a === 'calculadoras') return { view: 'calc', tab: b || undefined };
+  if (a === 'typelab') return { view: 'calc', tab: 'tipos' };
+  if (a === 'itens') return { view: 'items', tab: b || undefined };
+  if (a === 'assistente') return { view: 'ai' };
+  if (a === 'ajustes') return { view: 'settings' };
+  if (a === 'overlay') return { view: 'overlay' };
+  return { view: 'dex' };
+}
+
+/* ---------- ponte com o app de PC (desktop/preload.cjs) ---------- */
+export interface ScanWord { text: string; conf: number; x: number; y: number; w: number; h: number; line: number }
+export interface ScanResult { words: ScanWord[]; ms: number; at: number; auto: boolean; error?: string }
+export interface DesktopConfig {
+  hotkeyScan: string;
+  hotkeyOverlay: string;
+  auto: boolean;
+  autoSeconds: number;
+  display: string;
+  overlay: boolean;
+  startup: boolean;
+  llm: boolean;
+  llmModel: string;
+}
+export interface DesktopApi {
+  version: string;
+  scan(): Promise<ScanResult>;
+  onScan(cb: (r: ScanResult) => void): () => void;
+  onStatus(cb: (s: string) => void): () => void;
+  getConfig(): Promise<DesktopConfig>;
+  setConfig(c: Partial<DesktopConfig>): Promise<{ config: DesktopConfig; failedKeys: string[] }>;
+  onConfig(cb: (c: DesktopConfig) => void): () => void;
+  displays(): Promise<{ id: string; label: string }[]>;
+  preview(): Promise<string | null>;
+  toggleOverlay(on?: boolean): void;
+  resizeOverlay(height: number): void;
+  openMain(path: string): void;
+  onNavigate(cb: (path: string) => void): () => void;
+  memory(): Promise<number>;
+  llmModels(): Promise<string[]>;
+  llmAsk(messages: { role: string; content: string }[], onToken: (t: string) => void): Promise<string>;
+}
+export const desktop = (window as unknown as { cobble?: DesktopApi }).cobble;
+
+/* ---------- contexto ---------- */
+export interface App {
+  dex: DexIndexItem[];
+  byId: Map<number, DexIndexItem>;
+  db: BrainDb;
+  drops: DropItem[];
+  settings: Settings;
+  setSettings(p: Partial<Settings>): void;
+  levelCap?: number;
+  route: Route;
+  go(path: string): void;
+  favs: number[];
+  toggleFav(id: number): void;
+  box: Owned[];
+  setBox(f: (b: Owned[]) => Owned[]): void;
+  addToBox(id: number, form?: string, level?: number): boolean;
+  teams: Team[];
+  team: Team;
+  setTeams(t: Team[], activeId?: string): void;
+  patchTeam(f: (t: Team) => Team): void;
+  addToTeam(id: number, form?: string, buildIdx?: number): Promise<void>;
+  toast(msg: string): void;
+  lastScan: ScanResult | null;
+  sendToCalc(f: Fighter, side: 'a' | 'b'): void;
+}
+export const Ctx = createContext<App>(null as unknown as App);
+export const useApp = () => useContext(Ctx);
+
+/* ---------- nomes ---------- */
+export const moveName = (db: BrainDb, id: string, lang: 'en' | 'pt' = 'en') => {
+  const m = db.moves[id];
+  return m ? (lang === 'en' ? m[8] || m[0] : m[0]) : id;
+};
+export const abilityName = (db: BrainDb, id: string, lang: 'en' | 'pt' = 'en') => {
+  const a = db.abilities[id];
+  return a ? (lang === 'en' ? a[3] || a[0] : a[0]) : id;
+};
+export const dexNum = (id: number) => `#${String(id).padStart(4, '0')}`;
