@@ -53,12 +53,12 @@ jobs:
           Start-Sleep 3
           $env:COBBLEDEX_SMOKE = 'update'
           Get-ChildItem release-next -File | ForEach-Object { "$($_.Name) $($_.Length)" }
-          Start-Process $exe.FullName -RedirectStandardOutput app.txt -RedirectStandardError app-err.txt
+          Start-Process $exe.FullName
           $v = ''
           foreach ($i in 1..50) { Start-Sleep 3; $v = (Get-Item $exe.FullName -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($v -like '99.*') { break } }
           Stop-Process -Id $srv.Id
           Write-Output "depois: $v"
-          Get-Content srv.txt, app.txt, app-err.txt -ErrorAction SilentlyContinue | Select-Object -Last 80
+          Get-Content srv.txt, "$env:APPDATA\cobbledex\update.log", "$env:APPDATA\CobbleDex\update.log" -ErrorAction SilentlyContinue | Select-Object -Last 80
           Get-Process | Where-Object { $_.Name -like '*cobble*' -or $_.Name -like 'installer*' } | Format-Table Name, Id, Path
           if ($v -notlike '99.*') { throw 'O app instalado não se atualizou' }
       - name: Publicar versão
