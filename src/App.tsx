@@ -92,6 +92,7 @@ export default function App() {
     // outra janela (overlay) mexeu na box ou no time
     const sync = (e: StorageEvent) => {
       if (e.key === storeKey('box')) setBoxState(load('box', []));
+      if (e.key === storeKey('favorites')) setFavs(load('favorites', []));
       if (e.key === storeKey('teams:v3')) setTeamsState(loadTeams());
       if (e.key === 'cobbledex:settings:v4' && load<Partial<Settings>>('settings:v4', {}).game !== game.id) { window.location.reload(); return; }
       if (e.key === 'cobbledex:settings:v4') setS((s) => ({ ...s, ...load('settings:v4', {}) }));

@@ -25,7 +25,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 if (!app.requestSingleInstanceLock()) app.quit();
 
 /* ---------- configuração ---------- */
-const DEFAULTS = { hotkeyScan: 'F9', hotkeyOverlay: 'F10', hotkeySave: 'F7', hotkeyNext: 'F8', auto: false, autoSeconds: 4, display: '', overlay: false, startup: false, llm: false, llmModel: '', generic: false, overlayPos: null };
+const DEFAULTS = { hotkeyScan: 'F9', hotkeyOverlay: 'F10', hotkeySave: 'F7', hotkeyNext: 'F8', hotkeyField: 'F6', record: false, auto: false, autoSeconds: 4, display: '', overlay: false, startup: false, llm: false, llmModel: '', generic: false, overlayPos: null };
 const CONFIG = () => path.join(app.getPath('userData'), 'config.json');
 let config = { ...DEFAULTS };
 function loadConfig() {
@@ -37,8 +37,8 @@ function saveConfig() {
 /** Aceita só chaves conhecidas, com o tipo certo. */
 function cleanConfig(c) {
   const out = {};
-  for (const k of ['hotkeyScan', 'hotkeyOverlay', 'hotkeySave', 'hotkeyNext', 'display', 'llmModel']) if (typeof c?.[k] === 'string' && c[k].length < 120) out[k] = c[k];
-  for (const k of ['auto', 'startup', 'llm', 'generic']) if (typeof c?.[k] === 'boolean') out[k] = c[k];
+  for (const k of ['hotkeyScan', 'hotkeyOverlay', 'hotkeySave', 'hotkeyNext', 'hotkeyField', 'display', 'llmModel']) if (typeof c?.[k] === 'string' && c[k].length < 120) out[k] = c[k];
+  for (const k of ['auto', 'startup', 'llm', 'generic', 'record']) if (typeof c?.[k] === 'boolean') out[k] = c[k];
   if (Number.isFinite(c?.autoSeconds)) out.autoSeconds = Math.max(2, Math.min(30, Math.round(c.autoSeconds)));
   return out;
 }
@@ -95,6 +95,7 @@ function showOverlay() {
   config.overlay = true;
 }
 function hideOverlay() {
+  if (field) setField(false); // sem painel não há por que olhar a tela
   config.overlay = false;
   overlay?.hide();
   clearTimeout(overlayGone);
@@ -138,6 +139,7 @@ function scan(auto = false) {
     try {
       const shot = await capture();
       if (!shot) throw new Error('sem-captura');
+      if (config.record && !auto) keepShot(shot.image);
       const { width } = shot.image.getSize();
       const shrink = width / (shot.display.size.width * shot.display.scaleFactor);
       const { words, scene } = await ocr.readAll({ ...toBitmap(shot), shrink }, { auto, generic: config.generic });
@@ -150,7 +152,46 @@ function scan(auto = false) {
       if (!auto) { lastScan = result; broadcast('scan', result); }
       return result;
     }
-  })().finally(() => { scanning = null; broadcast('status', ''); }));
+  })().finally(() => { scanning = null; broadcast('status', field ? 'campo' : ''); }));
+}
+
+/* ---------- gravação de telas (só quando a pessoa liga, e só neste PC) ---------- */
+const SHOTS = () => path.join(app.getPath('pictures'), 'CobbleDex');
+function keepShot(image) {
+  try {
+    const dir = SHOTS();
+    fs.mkdirSync(dir, { recursive: true });
+    if (fs.readdirSync(dir).length >= 100) return; // não enche o disco
+    fs.writeFile(path.join(dir, `tela-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`), image.toPNG(), (e) => { if (e) console.error(e); });
+  } catch (e) { console.error(e); }
+}
+
+/* ---------- Pokédex de campo: acompanha o Pokémon que está na mira ---------- */
+let field = false, fieldTimer = null, aimed = '', doubt = '';
+function setField(on) {
+  clearTimeout(fieldTimer);
+  field = on;
+  aimed = '';
+  if (on) { showOverlay(); fieldTimer = setTimeout(fieldLoop, 50); }
+  broadcast('status', on ? 'campo' : '');
+  trayMenu();
+}
+async function fieldLoop() {
+  const t = Date.now();
+  try {
+    const shot = scanning ? null : await capture();
+    if (shot && field) {
+      const { words, scene } = await ocr.readAll(toBitmap(shot), { aim: true });
+      const key = words.map((w) => w.text).join(' ');
+      // olhou para o lado: mantém o último na tela
+      // sem nome legível, só vale se repetir: pode ser um quadro em movimento
+      const clear = /[a-z]{3}/i.test(words[0]?.text || '') || doubt === key;
+      doubt = key;
+      if (field && scene && clear && key !== aimed) { aimed = key; lastScan = { words, scene, ms: Date.now() - t, at: Date.now(), auto: true }; broadcast('scan', lastScan); }
+    }
+  } catch (e) { console.error(e); }
+  // descansa pelo menos 4× o que a leitura custou
+  if (field) fieldTimer = setTimeout(fieldLoop, Math.max(900, (Date.now() - t) * 4));
 }
 
 /* ---------- modo automático ---------- */
@@ -193,7 +234,7 @@ function bindKeys() {
   bind(config.hotkeyScan, () => { showOverlay(); void scan(); });
   const used = new Set([config.hotkeyScan]);
   const command = (c) => () => { if (overlay?.isVisible()) overlay.webContents.send('command', c); };
-  for (const [k, f] of [[config.hotkeyOverlay, () => toggleOverlay()], [config.hotkeySave, command('save')], [config.hotkeyNext, command('next')]]) {
+  for (const [k, f] of [[config.hotkeyOverlay, () => toggleOverlay()], [config.hotkeySave, command('save')], [config.hotkeyNext, command('next')], [config.hotkeyField, () => (config.generic ? (showOverlay(), void scan()) : setField(!field))]]) {
     if (used.has(k)) failed.push(k); else bind(k, f);
     used.add(k);
   }
@@ -204,6 +245,7 @@ function trayMenu() {
     { label: 'Abrir CobbleDex', click: () => openMain() },
     { label: 'Ler a tela', accelerator: config.hotkeyScan, registerAccelerator: false, click: () => { showOverlay(); void scan(); } },
     { label: 'Mostrar ou esconder o painel', accelerator: config.hotkeyOverlay, registerAccelerator: false, click: () => toggleOverlay() },
+    ...(config.generic ? [] : [{ label: 'Pokédex de campo', type: 'checkbox', checked: field, accelerator: config.hotkeyField, registerAccelerator: false, click: () => setField(!field) }]),
     { label: 'Ler sozinho', type: 'checkbox', checked: config.auto, click: (i) => applyConfig({ auto: i.checked }) },
     { type: 'separator' },
     { label: 'Sair', click: () => app.quit() }
@@ -214,7 +256,7 @@ function applyConfig(patch) {
   const c = cleanConfig(patch);
   const before = config;
   config = { ...config, ...c };
-  if (c.hotkeyScan || c.hotkeyOverlay || c.hotkeySave || c.hotkeyNext) failedKeys = bindKeys();
+  if (c.hotkeyScan || c.hotkeyOverlay || c.hotkeySave || c.hotkeyNext || c.hotkeyField) failedKeys = bindKeys();
   if (config.auto !== before.auto || config.autoSeconds !== before.autoSeconds || config.display !== before.display) schedule();
   if (config.startup !== before.startup && app.isPackaged) app.setLoginItemSettings({ openAtLogin: config.startup, args: ['--hidden'] });
   if (Object.keys(c).length) { saveConfig(); trayMenu(); broadcast('config', config); }
@@ -301,6 +343,9 @@ app.whenReady().then(() => {
   ipcMain.handle('last-scan', () => lastScan);
   ipcMain.handle('config', () => config);
   ipcMain.handle('set-config', (_e, c) => applyConfig(c));
+  ipcMain.on('field', (_e, on) => { if (!config.generic) setField(!!on); });
+  ipcMain.handle('field-on', () => field);
+  ipcMain.on('open-shots', () => { try { fs.mkdirSync(SHOTS(), { recursive: true }); void shell.openPath(SHOTS()); } catch (e) { console.error(e); } });
   ipcMain.handle('displays', () => screen.getAllDisplays().map((d, i) => ({ id: String(d.id), label: `Monitor ${i + 1} (${d.size.width}×${d.size.height})` })));
   ipcMain.handle('preview', async () => { const s = await capture(960).catch(() => null); return s ? `data:image/jpeg;base64,${s.image.toJPEG(70).toString('base64')}` : null; });
   ipcMain.handle('memory', () => Math.round(app.getAppMetrics().reduce((n, m) => n + (m.memory.privateBytes || m.memory.workingSetSize), 0) / 1024));

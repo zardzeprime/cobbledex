@@ -8,7 +8,7 @@ import { closest, compareBuild, pickForm, understand, type RawScene, type Readin
 import type { BrainDb } from '../src/brain/builds';
 import type { DexIndexItem } from '../src/types/pokemon';
 
-const ocr = createRequire(import.meta.url)('../desktop/ocr.cjs') as { readAll(img: object): Promise<{ words: OcrWord[]; scene: RawScene | null }>; release(): Promise<void> };
+const ocr = createRequire(import.meta.url)('../desktop/ocr.cjs') as { readAll(img: object, o?: object): Promise<{ words: OcrWord[]; scene: RawScene | null }>; release(): Promise<void> };
 const palettes = JSON.parse(fs.readFileSync('public/data/form-colors.json', 'utf8'));
 let dex: DexIndexItem[], db: BrainDb;
 beforeAll(async () => {
@@ -66,6 +66,22 @@ describe('reconhece a tela aberta', () => {
     expect(r.mons.find((m) => m.side === 'mine')).toMatchObject({ name: ally, level: al });
   });
   it('não inventa tela nem Pokémon no mundo vazio', async () => { expect((await read('tela-nada')).mons).toEqual([]); });
+});
+
+describe('Pokédex de campo', () => {
+  it.each([['dia', 'Gible', 24], ['neve', 'Vulpix', 31], ['noite', 'Dratini', 9], ['mata', 'Larvitar', 47], ['perto', 'Slowpoke', 100]])('lê quem está na mira: %s', async (f, name, level) => {
+    const r = await read(`tela-mira-${f}`);
+    expect(r.kind).toBe('wild');
+    expect(r.mons).toHaveLength(1);
+    expect(r.mons[0]).toMatchObject({ name, level, side: 'wild' });
+    expect(r.mons[0].forms.some((x) => /mega/.test(x.id))).toBe(false);
+  });
+  it('captura reescalada, com a etiqueta borrada', async () => {
+    const a = await read('tela-mira-mata', [1919, 1079]), b = await read('tela-mira-perto', [1920, 1080]);
+    expect(a.mons[0]).toMatchObject({ name: 'Larvitar', level: 47 });
+    expect(b.mons[0]).toMatchObject({ name: 'Slowpoke', level: 100 });
+  });
+  it('avisa quando o jogo esconde o nome', async () => { expect(await read('tela-mira-oculto')).toMatchObject({ kind: 'wild', mons: [], hidden: true }); });
 });
 
 describe('forma', () => {

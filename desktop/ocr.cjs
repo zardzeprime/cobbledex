@@ -146,6 +146,115 @@ const FOE = { x: 0.64, y: 0, w: 0.36, h: 0.4 };
 const ALLY = { x: 0, y: 0, w: 0.36, h: 0.4 };
 const FULL = { x: 0, y: 0, w: 1, h: 1 };
 
+/** Onde o jogo escreve o nome do Pokémon que está na mira (até 10 blocos). Fora do time e do chat. */
+const AIM = { x: 0.25, y: 0.02, w: 0.5, h: 0.56 };
+const LV = /^[nl][vyu]/i;
+
+/**
+ * Nome e nível acima do Pokémon na mira. A etiqueta usa a fonte de pixels do jogo, de frente para a câmera e em
+ * branco puro, mas em qualquer tamanho. Acha a linha, mede o pixel da fonte pela altura das letras e compara os desenhos.
+ */
+async function readAim(img) {
+  const lines = [];
+  // captura reescalada borra a letra: quanto mais escuro o fundo, mais baixo o corte pode ir até ela fechar
+  for (const bright of [225, 205, 180, 155, 130]) {
+    for (const l of textLines(img, AIM, bright)) {
+      let t = { text: '', score: 0 };
+      for (const cut of [0, bright, bright + 20, bright + 40, bright - 20]) {
+        if (cut > 245 || t.score > 0.93) continue;
+        const r = pixelLine(l, cut);
+        if (r.score > t.score) t = r;
+      }
+      if (t.score > 0.72 && /[nl][vyu][.,]? ?[\dOolISsBZ?]/i.test(t.text)) lines.push({ ...l, ...t });
+    }
+    if (lines.some((l) => l.score > 0.93)) break;
+  }
+  if (lines.length) {
+    const l = lines.sort((a, b) => b.score - a.score)[0];
+    // "Gible Nv. 24" vira duas palavras, no mesmo formato do leitor comum
+    const m = l.text.match(/^(.*?)\s*[nl][vyu][.,]?\s*(\S{1,3})/i);
+    const h = (l.h / img.width), y = l.y / img.height, x = l.x / img.width, w = l.w / img.width, conf = Math.round(l.score * 100);
+    // "???": o jogo esconde o nome de quem ainda não está na sua Pokédex
+    const name = m[1] && !/[a-z]{2}/i.test(m[1]) ? '???' : m[1];
+    return [...(name ? [{ text: name, conf, line: 3000, x, y, w: w * 0.7, h }] : []), { text: `Nv.${m[2]}`, conf, line: 3000, x: x + w * 0.7 + h * 0.3, y, w: w * 0.3, h }];
+  }
+  // pacote de recursos com outra fonte: leitor comum, só na faixa que tem texto
+  const rows = textLines(img, AIM, 215);
+  if (!rows.length || rows.length > 12) return [];
+  const y0 = Math.max(0, Math.min(...rows.map((l) => l.y)) - 8), y1 = Math.max(...rows.map((l) => l.y + l.h)) + 8;
+  const words = await readRegion(img, { x: AIM.x, w: AIM.w, y: y0 / img.height, h: (y1 - y0) / img.height }, Math.max(1, Math.min(3, 2160 / img.height)), 3000, false, false, 215);
+  return words.some((w) => LV.test(w.text)) ? words : [];
+}
+
+/** Linhas de texto claro da região: letras de altura parecida, lado a lado. */
+function textLines(img, region, bright) {
+  const { width, height, data } = img, x0 = Math.floor(region.x * width), y0 = Math.floor(region.y * height);
+  const w = Math.floor(region.w * width), h = Math.floor(region.h * height), on = new Uint8Array(w * h), lum = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) { let p = ((y + y0) * width + x0) * 4; for (let x = 0; x < w; x++, p += 4) { const v = Math.min(data[p], data[p + 1], data[p + 2]); lum[y * w + x] = v; on[y * w + x] = v >= bright ? 1 : 0; } }
+  // manchas do tamanho de uma letra
+  const seen = new Uint8Array(w * h), stack = [], max = height * 0.06, blobs = [];
+  for (let s = 0; s < on.length; s++) {
+    if (!on[s] || seen[s]) continue;
+    let ax = w, bx = 0, ay = h, by = 0, n = 0;
+    seen[s] = 1; stack.push(s);
+    while (stack.length) {
+      const i = stack.pop(), x = i % w, y = (i - x) / w;
+      n++;
+      if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy, j = Y * w + X; if (X >= 0 && Y >= 0 && X < w && Y < h && on[j] && !seen[j]) { seen[j] = 1; stack.push(j); } }
+    }
+    const H = by - ay + 1, W = bx - ax + 1;
+    if (H >= 7 && H < max && W < H * 1.6) blobs.push({ ax, bx, ay, by, H });
+    if (blobs.length > 600) return []; // neve, areia ou folhas: não é texto
+  }
+  // maiúsculas e dígitos têm a mesma altura e a mesma base
+  const out = [];
+  const tall = blobs.sort((a, b) => b.H - a.H);
+  for (const t of tall) {
+    if (out.some((l) => t.ay >= l.top - 2 && t.by <= l.bot + l.cap * 0.4)) continue;
+    const row = blobs.filter((b) => b.by <= t.by + t.H * 0.35 && b.ay >= t.ay - 2 && b.by >= t.ay + t.H * 0.3).sort((a, b) => a.ax - b.ax);
+    // segue vizinhos até 1,2 altura de distância
+    let i = row.indexOf(t), j = i;
+    while (i > 0 && row[i].ax - row[i - 1].bx < t.H * 1.2) i--;
+    while (j < row.length - 1 && row[j + 1].ax - row[j].bx < t.H * 1.2) j++;
+    if (j - i < 4) continue;
+    const a = Math.max(0, row[i].ax - 1), b = Math.min(w - 1, row[j].bx + Math.ceil(t.H));
+    out.push({ on, lum, sw: w, sh: h, a, b, top: t.ay, bot: t.by, cap: t.H, x: x0 + a, y: y0 + t.ay, w: b - a, h: t.H });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+/** Decodifica uma linha na fonte de pixels do jogo, testando tamanhos e encaixes próximos. */
+/** cut 0: imagem nítida, vale o pixel exato; senão, o brilho interpolado entre os vizinhos. */
+function pixelLine(l, cut) {
+  const at = (x, y) => {
+    if (!cut) { const X = Math.floor(x + 0.5), Y = Math.floor(y + 0.5); return X >= 0 && X < l.sw && Y >= 0 && Y < l.sh && l.on[Y * l.sw + X] ? 1 : -1; }
+    const X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y;
+    if (X < 0 || Y < 0 || X + 1 >= l.sw || Y + 1 >= l.sh) return 0;
+    const i = Y * l.sw + X;
+    return (l.lum[i] * (1 - u) + l.lum[i + 1] * u) * (1 - v) + (l.lum[i + l.sw] * (1 - u) + l.lum[i + l.sw + 1] * u) * v;
+  };
+  let best = { text: '', score: 0 };
+  for (const k of [0, -0.25, 0.25, -0.5, 0.5, -0.75, 0.75, -1, -1.4]) {
+    const px = (l.cap + k) / 7;
+    if (px < 1) continue;
+    for (const fy of [0, -0.3, 0.3]) for (const fx of [0, 0.17, 0.33, 0.5, 0.67, 0.83]) {
+      if (best.score > 0.97) return best;
+      const n = Math.min(260, Math.ceil((l.b - l.a) / px) + 2), cols = [];
+      for (let c = 0; c < n; c++) {
+        let m = 0;
+        const sx = l.a + (c + fx) * px - 0.5;
+        for (let r = 0; r < 9; r++) if (at(sx, l.top + (r + 0.5 + fy) * px - 0.5) >= cut) m |= 1 << (r + 2);
+        cols.push(m);
+      }
+      const d = decode(cols, n);
+      if (d.score > best.score + 0.01) best = d;
+    }
+  }
+  return best;
+}
+
 /** Tela inteira em tons de cinza: outros jogos usam fontes, cores e posições variadas. */
 function prepareGray(bgra, width, height, scale) {
   const W = Math.round(width * scale), H = Math.round(height * scale);
@@ -164,8 +273,8 @@ function prepareGray(bgra, width, height, scale) {
   return { pgm: out, W, H };
 }
 
-async function readRegion(img, region, scale, lineBase, gray = false, dark = false) {
-  const { pgm, W, H, lum, w: rw, h: rh } = gray && !dark ? prepareGray(img.data, img.width, img.height, scale) : prepare(img.data, img.width, img.height, region, scale, dark ? 155 : 185, dark);
+async function readRegion(img, region, scale, lineBase, gray = false, dark = false, bright = 185) {
+  const { pgm, W, H, lum, w: rw, h: rh } = gray && !dark ? prepareGray(img.data, img.width, img.height, scale) : prepare(img.data, img.width, img.height, region, scale, dark ? 155 : bright, dark);
   const w = await getWorker();
   await w.setParameters({ tessedit_pageseg_mode: gray ? '11' : '6' });
   const { data } = await w.recognize(pgm, {}, { text: false, blocks: true });
@@ -175,7 +284,7 @@ async function readRegion(img, region, scale, lineBase, gray = false, dark = fal
     line++;
     for (const t of l.words) {
       const { x0, y0, x1, y1 } = t.bbox;
-      const lv = !gray && /^[nl][vyu]/i.test(t.text) ? levelAt(lum, rw, rh, Math.round(x0 / scale), Math.round(y0 / scale), Math.round(y1 / scale), 185) : null;
+      const lv = !gray && /^[nl][vyu]/i.test(t.text) ? levelAt(lum, rw, rh, Math.round(x0 / scale), Math.round(y0 / scale), Math.round(y1 / scale), bright) : null;
       words.push({
         text: lv ? `Nv.${lv}` : t.text, conf: Math.round(t.confidence), line,
         // posições relativas à tela; largura e altura usam a mesma unidade (largura da tela)
@@ -252,6 +361,31 @@ async function readPanel(img, scene) {
 const GLYPHS = Object.entries(require('./glyphs.json')).map(([ch, cols]) => ({ ch, cols }));
 const ones = (n) => { let c = 0; for (; n; n &= n - 1) c++; return c; };
 
+/** Separa as letras pelas colunas vazias e acha o desenho mais parecido de cada uma. */
+function decode(cols, n) {
+  let text = '', bad = 0, all = 0, gap = 9;
+  for (let c = 0; c < n;) {
+    if (!cols[c]) { c++; gap++; continue; }
+    let e = c;
+    while (e < n && cols[e]) e++;
+    if (text && gap > 2) text += ' ';
+    let hit = null;
+    for (const q of GLYPHS) {
+      if (q.cols.length !== e - c) continue;
+      const d = q.cols.reduce((a, v, k) => a + ones(v ^ cols[c + k]), 0);
+      if (!hit || d < hit.d) hit = { d, ch: q.ch };
+    }
+    const size = cols.slice(c, e).reduce((a, v) => a + ones(v), 0);
+    all += size;
+    bad += hit ? Math.min(size, hit.d) : size;
+    if (hit && hit.d <= size * 0.4) text += hit.ch;
+    c = e;
+    gap = 0;
+  }
+  const score = all > 6 ? 1 - bad / all : 0;
+  return { text, score };
+}
+
 /**
  * Lê texto miúdo (meia escala) comparando com o desenho das letras. A interface diz onde está cada
  * pixel da fonte, então não há o que adivinhar. Devolve { text, score }.
@@ -271,26 +405,7 @@ function smallText(img, { g, x: ox, y: oy }, x, top, width) {
       }
       cols.push(m);
     }
-    let text = '', bad = 0, all = 0, gap = 9;
-    for (let c = 0; c < n;) {
-      if (!cols[c]) { c++; gap++; continue; }
-      let e = c;
-      while (e < n && cols[e]) e++;
-      if (text && gap > 2) text += ' ';
-      let hit = null;
-      for (const q of GLYPHS) {
-        if (q.cols.length !== e - c) continue;
-        const d = q.cols.reduce((a, v, k) => a + ones(v ^ cols[c + k]), 0);
-        if (!hit || d < hit.d) hit = { d, ch: q.ch };
-      }
-      const size = cols.slice(c, e).reduce((a, v) => a + ones(v), 0);
-      all += size;
-      bad += hit ? Math.min(size, hit.d) : size;
-      if (hit && hit.d <= size * 0.4) text += hit.ch;
-      c = e;
-      gap = 0;
-    }
-    const score = all > 6 ? 1 - bad / all : 0;
+    const { text, score } = decode(cols, n);
     if (score > best.score + 0.01) best = { text, score };
   }
   return best;
@@ -314,7 +429,7 @@ const hasBattle = (words) => words.some((w) => /^[nl][vyu]/i.test(w.text));
  */
 function read(img, opts) { return readAll(img, opts).then((r) => r.words); }
 /** Como `read`, mas diz também em que tela o jogo está e o que há nela. */
-function readAll(img, { auto = false, generic = false } = {}) {
+function readAll(img, { auto = false, generic = false, aim = false } = {}) {
   const job = queue.then(async () => {
     clearTimeout(idle);
     const scale = Math.max(1, Math.min(3, 2160 / img.height));
@@ -326,6 +441,7 @@ function readAll(img, { auto = false, generic = false } = {}) {
         const w = await readRegion(img, FULL, k, 0, true);
         return { words: hasBattle(w) ? w : w.concat(await readRegion(img, FULL, k, 5000, true, true)), scene: null };
       }
+      if (aim) { const words = await readAim(img); return { words, scene: words.length ? { kind: 'wild' } : null }; }
       const panel = findScene(img);
       if (panel) return { words: [], scene: await readPanel(img, panel) };
       let words = await readRegion(img, FOE, scale, 0);
@@ -340,6 +456,8 @@ function readAll(img, { auto = false, generic = false } = {}) {
         return { words, scene: { kind: 'battle', foe: (f && battleColors(img, f, true)) || null, ally: (a && battleColors(img, a, false)) || null } };
       }
       // fora de batalha: o nome de um selvagem pode estar na tela, e o seu time fica na lateral
+      const aimed = await readAim(img);
+      if (aimed.length) return { words: aimed, scene: { kind: 'wild' } };
       words = await readRegion(img, FULL, Math.min(scale, 2), 2000);
       const side = findParty(img);
       return { words, scene: side ? await readParty(img, side) : null };

@@ -4,6 +4,7 @@ import { compareBuild, understand, type FormColors, type ReadMon, type Reading }
 import { variantOf } from '../brain/builds';
 import { loadPokemonDetail } from '../data/dataStore';
 import { slotFrom } from '../App';
+import { PotentialCard } from './Potential';
 import type { PokemonDetail } from '../types/pokemon';
 import { findCounters, memberFor, prefilterVs, type Counter, type Pick } from '../brain/team';
 import type { Fighter } from '../brain/battle';
@@ -11,6 +12,7 @@ import { computeDefenseMatchups } from '../data/typesChart';
 import { isCobblemon } from '../data/game';
 import { useApp, type ScanResult } from '../lib';
 import { Sprite, TypeChip } from '../ui';
+import { BALLS, catchChance } from './Catch';
 import { CounterList } from './Blocks';
 
 let palettes: Promise<FormColors> | null = null;
@@ -156,7 +158,24 @@ function MinePanel({ m, say }: { m: ReadMon; say: (t: string) => void }) {
   );
 }
 
-const TITLE: Record<Reading['kind'], string> = { battle: 'Em batalha', box: 'Box ou resumo aberto', party: 'Seu time na tela', other: 'Na tela' };
+/** Pokémon selvagem na mira: vale a pena pegar? */
+function WildPanel({ m }: { m: ReadMon }) {
+  const { box } = useApp();
+  const p = useDetail(m.id);
+  if (!p) return <small className="muted">Carregando…</small>;
+  const v = variantOf(p, m.form), have = box.filter((b) => b.pokemonId === m.id).length;
+  const balls = BALLS.map(([n, slug, f]) => { const t = { rate: p.catchRate, types: v.types, weightKg: v.weightKg, speed: v.stats[5] }, s = { hp: 20, status: 1, asleep: false, battle: true, dark: false, level: m.level || 30, turn: 3 }; return { n, slug, c: catchChance(t, s, f(t, s)) }; }).sort((a, b) => b.c - a.c);
+  const cheap = balls.find((b) => b.n === 'Ultra Ball')!, best = balls[0].c > cheap.c + 1 ? balls[0] : cheap;
+  return (
+    <div className="foe">
+      <div className="foe-h"><Sprite id={p.id} slug={v.showdownSlug} isBase={m.form === 'base'} size={52} mode="art" /><div><b>{p.name}</b>{m.level && <small>Nv. {m.level}</small>}<span className="types">{v.types.map((t) => <TypeChip key={t} type={t} small />)}</span></div></div>
+      <PotentialCard p={p} form={m.form} compact />
+      <small className="muted">{best.n} tem {Math.round(best.c)}% de chance com 20% de HP, em batalha.{have > 0 ? ' Você já tem na Box.' : ''}</small>
+    </div>
+  );
+}
+
+const TITLE: Record<Reading['kind'], string> = { battle: 'Em batalha', box: 'Box ou resumo aberto', wild: 'Na sua mira', party: 'Seu time na tela', other: 'Na tela' };
 
 /** Resultado da leitura, no painel do jogo e no assistente. */
 export function ReadingPanel({ state, say, saveKey, nextKey }: { state: ReturnType<typeof useReading>; say: (t: string) => void; saveKey?: string; nextKey?: string }) {
@@ -169,9 +188,9 @@ export function ReadingPanel({ state, say, saveKey, nextKey }: { state: ReturnTy
       <small className="muted">{TITLE[r.kind]}</small>
       {many && <div className="row wrap">{r.mons.map((m, i) => <button key={i} type="button" className="chip" aria-pressed={i === at} onClick={() => setAt(i)}>{m.name}{m.side === 'mine' && r.kind !== 'box' && owned(m).team ? ' ✓' : ''}</button>)}</div>}
       <FormPicker m={mon} onPick={setForm} />
-      {mon.side === 'foe' ? <FoePanel s={mon} compact /> : <MinePanel m={mon} say={say} />}
+      {mon.side === 'wild' ? <WildPanel m={mon} /> : mon.side === 'foe' ? <FoePanel s={mon} compact /> : <MinePanel m={mon} say={say} />}
       {r.kind === 'party' && mine.length > 1 && <button type="button" className="btn small" onClick={() => say(save(mine))}>Guardar os {mine.length} na Box</button>}
-      {saveKey && nextKey && (mine.length > 0 || many || mon.forms.length > 1) && <small className="muted">{[mine.length > 0 && `${saveKey} guarda na Box`, (many || mon.forms.length > 1) && `${nextKey} troca`].filter(Boolean).join(', ')}</small>}
+      {saveKey && nextKey && (mine.length > 0 || r.kind === 'wild' || many || mon.forms.length > 1) && <small className="muted">{[mine.length > 0 && `${saveKey} guarda na Box`, r.kind === 'wild' && `${saveKey} favorita`, (many || mon.forms.length > 1) && `${nextKey} troca`].filter(Boolean).join(', ')}</small>}
     </>
   );
 }

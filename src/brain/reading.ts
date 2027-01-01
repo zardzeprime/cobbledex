@@ -14,9 +14,10 @@ import { matchName, type NameIndex, type OcrWord, type Spotted } from './screen'
 export type RawScene =
   | { kind: 'battle'; foe: number[] | null; ally: number[] | null }
   | { kind: 'pc' | 'summary'; name: string; species: string; level: number | null; nature: string; ability: string; moves: string[]; types: PokemonType[]; colors: number[] | null }
+  | { kind: 'wild' }
   | { kind: 'party'; party: { name: string; level: number | null }[] };
 
-export type SceneKind = 'battle' | 'box' | 'party' | 'other';
+export type SceneKind = 'battle' | 'box' | 'party' | 'wild' | 'other';
 export interface FormOption { id: string; label: string }
 export interface ReadMon {
   id: number;
@@ -30,9 +31,9 @@ export interface ReadMon {
   nature?: string;
   ability?: string;
   moves: string[];
-  side: 'foe' | 'mine';
+  side: 'foe' | 'mine' | 'wild';
 }
-export interface Reading { kind: SceneKind; mons: ReadMon[] }
+export interface Reading { kind: SceneKind; mons: ReadMon[]; /** leu o nível, mas não o nome (ou o jogo mostra "???") */ hidden?: boolean }
 export type FormColors = Record<string, Record<string, number[]>>;
 
 const NATURE_PT: Record<string, string> = {
@@ -76,12 +77,12 @@ const abilityNames = (ids: string[], db: BrainDb): [string, string[]][] => [...n
 
 /** Escolhe a forma pelas pistas da tela e diz se tem certeza. */
 export function pickForm(p: PokemonDetail, ev: Evidence, db: BrainDb, palettes?: FormColors): Pick<ReadMon, 'form' | 'sure' | 'forms' | 'why'> {
-  const all = realForms(p);
+  const all = realForms(p).filter((v) => !ev.resting || !BATTLE_ONLY.test(v.key));
   const forms = all.map((v) => ({ id: v.key, label: v.label }));
   const done = (form: string, sure: boolean, why?: string) => ({ form, sure, forms, why });
   if (all.length === 1) return done('base', true);
   if (ev.form) { const v = all.find((x) => x.key.startsWith(ev.form!)); if (v) return done(v.key, true, 'pelo nome'); }
-  let left = ev.resting ? all.filter((v) => !BATTLE_ONLY.test(v.key)) : all;
+  let left = all;
   const why: string[] = [];
   const narrow = (ok: (v: ActiveVariant) => boolean, label: string) => { const n = left.filter(ok); if (n.length && n.length < left.length) { left = n; why.push(label); } };
   if (ev.types?.length) narrow((v) => sameTypes(v.types, ev.types!), 'tipo');
@@ -151,6 +152,12 @@ export async function understand(scene: RawScene | null | undefined, words: OcrW
       mons.splice(0, mons.length, ...mons.filter((m) => m.moves.length === top && sameTypes(scene.types, c.dex.find((d) => d.id === m.id)!.types) || m.form !== 'base').slice(0, 5));
     }
     return { kind: 'box', mons };
+  }
+
+  if (scene?.kind === 'wild') {
+    const s = spotted[0];
+    if (s) await add(s.id, s.level, 'wild', { form: splitForm(words.map((w) => w.text).join(' ')).form, resting: true });
+    return { kind: 'wild', mons, hidden: !s };
   }
 
   if (scene?.kind === 'party') {

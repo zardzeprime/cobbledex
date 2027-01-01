@@ -1,3 +1,4 @@
+import { isCobblemon } from '../data/game';
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Download } from 'lucide-react';
 import { desktop, useApp, type DesktopConfig } from '../lib';
@@ -98,10 +99,12 @@ function DesktopSettings() {
         {failed.length > 0 && <p className="bad">{failed.join(' e ')} já está em uso por outro programa. Escolha outra tecla.</p>}
         <Row title="Ler a tela" hint="Funciona com o jogo em foco."><KeyField value={c.hotkeyScan} onChange={(k) => void up({ hotkeyScan: k })} /></Row>
         <Row title="Mostrar ou esconder o painel"><KeyField value={c.hotkeyOverlay} onChange={(k) => void up({ hotkeyOverlay: k })} /></Row>
+        {isCobblemon && <Row title="Pokédex de campo" hint="Chegue a uns 6 blocos, mire num Pokémon e o painel diz se vale a pena pegar. Aperte de novo para desligar."><KeyField value={c.hotkeyField} onChange={(k) => void up({ hotkeyField: k })} /></Row>}
         <Row title="Guardar na Box o que foi lido" hint="Com o PC ou o resumo aberto, ou com o time na lateral da tela."><KeyField value={c.hotkeySave} onChange={(k) => void up({ hotkeySave: k })} /></Row>
         <Row title="Trocar de Pokémon ou de forma no painel" hint="Para quando o mouse está preso no jogo."><KeyField value={c.hotkeyNext} onChange={(k) => void up({ hotkeyNext: k })} /></Row>
         {displays.length > 1 && <Row title="Monitor do jogo"><select value={c.display} onChange={(e) => void up({ display: e.target.value })}><option value="">Principal</option>{displays.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</select></Row>}
         <Row title="Ler sozinho" hint="Olha a tela de tempos em tempos e só faz a leitura completa quando algo muda. Gasta mais que o atalho."><Switch label="Ler sozinho" on={c.auto} onChange={(auto) => void up({ auto })} />{c.auto && <NumberField label="Segundos" value={c.autoSeconds} min={2} max={30} onChange={(autoSeconds) => void up({ autoSeconds })} />}</Row>
+        <Row title="Gravar as telas lidas" hint="Salva um print da tela inteira em Imagens/CobbleDex a cada leitura, para você mandar quando algo não for reconhecido. Nada é enviado sozinho."><Switch label="Gravar as telas lidas" on={c.record} onChange={(record) => void up({ record })} /><button type="button" className="btn" onClick={() => desktop!.openShots()}>Abrir pasta</button></Row>
         <Row title="Conferir o que ele vê" hint="O painel não aparece por cima do Minecraft em tela cheia exclusiva. Use janela maximizada ou sem borda."><button type="button" className="btn" onClick={() => void desktop!.preview().then((i) => { setImg(i); if (!i) toast('O sistema não deixou capturar a tela'); })}>Ver captura</button></Row>
         {img && <img className="preview" src={img} alt="Captura atual da tela" />}
       </div>

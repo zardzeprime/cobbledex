@@ -94,6 +94,10 @@ export interface DesktopConfig {
   hotkeySave: string;
   /** passa para o próximo Pokémon ou forma */
   hotkeyNext: string;
+  /** liga a Pokédex de campo */
+  hotkeyField: string;
+  /** guarda um print a cada leitura, para ajustar o reconhecimento */
+  record: boolean;
   auto: boolean;
   autoSeconds: number;
   display: string;
@@ -109,6 +113,9 @@ export interface DesktopApi {
   scan(): Promise<ScanResult>;
   onScan(cb: (r: ScanResult) => void): () => void;
   onCommand(cb: (c: 'save' | 'next') => void): () => void;
+  /** liga ou desliga a Pokédex de campo */
+  field(on: boolean): void;
+  openShots(): void;
   onStatus(cb: (s: string) => void): () => void;
   getConfig(): Promise<DesktopConfig>;
   setConfig(c: Partial<DesktopConfig>): Promise<{ config: DesktopConfig; failedKeys: string[] }>;

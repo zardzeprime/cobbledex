@@ -48,7 +48,8 @@ for (const p of species) {
   for (const key of [p.slug, ...p.forms.map((f) => f.showdownSlug)]) {
     const f = FormatsData[id(key)];
     const t = (f?.tier && f.tier !== 'Illegal' ? f.tier : f?.natDexTier || '').replace(/[()]/g, '');
-    if (t && t !== 'Illegal') tiers[id(key)] = t;
+    // "RU" do National Dex é o nível padrão de quem ninguém classificou: melhor não ter nível nenhum
+    if (t && t !== 'Illegal' && !(t === 'RU' && f.tier !== 'RU')) tiers[id(key)] = t;
   }
 }
 fs.writeFileSync(`${DATA}/sets-db.json`, JSON.stringify({ sets, stones, tiers }));

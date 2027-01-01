@@ -15,7 +15,12 @@ contextBridge.exposeInMainWorld('cobble', {
     return on('scan', cb);
   },
   onCommand: (cb) => on('command', cb),
-  onStatus: (cb) => on('status', cb),
+  onStatus: (cb) => {
+    void ipcRenderer.invoke('field-on').then((f) => f && cb('campo')); // painel aberto pela própria Pokédex de campo
+    return on('status', cb);
+  },
+  field: (v) => ipcRenderer.send('field', v),
+  openShots: () => ipcRenderer.send('open-shots'),
   getConfig: () => ipcRenderer.invoke('config'),
   setConfig: (c) => ipcRenderer.invoke('set-config', c),
   onConfig: (cb) => on('config', cb),

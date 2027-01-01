@@ -9,6 +9,7 @@ import type { ActiveVariant, EvolutionNode, MoveCategory, PokemonDetail, Pokemon
 import { AbilityTag, Empty, ItemTag, MoveTag, SearchBox, Seg, Sprite, TypeChip } from '../ui';
 import { buildVariantsList } from '../utils/variantHelpers';
 import { CatchCalc } from './Catch';
+import { PotentialCard } from './Potential';
 import { TypeMatchups } from './Matchups';
 
 type Tab = 'resumo' | 'build' | 'golpes' | 'onde';
@@ -121,6 +122,7 @@ function Resumo({ p, v }: { p: PokemonDetail; v: ActiveVariant }) {
   const abil = v.abilities.filter((a, i, l) => l.findIndex((x) => x.id === a.id) === i);
   return (
     <div className="stack">
+      <div className="block"><h2>Vale a pena no competitivo?</h2><PotentialCard p={p} form={v.key} /></div>
       <div className="two">
         <div className="block">
           <div className="block-h"><h2>Status</h2><Seg label="Escala" value={mode} onChange={setMode} options={[['base', 'Base'], ['50', 'Máx. nv. 50'], ['100', 'Máx. nv. 100']]} /></div>

@@ -280,3 +280,7 @@ table { border-collapse: collapse; width: 100%; font-size: 14px; } th { text-ali
 .readteam.plan .table-wrap { margin-inline: 0; padding-inline: 0; }
 .block > .readteam.plan + .readteam, .planlist + .readteam { margin-top: 24px; }
 @media (max-width: 560px) { .stages th, .stages td { white-space: normal; padding-right: 8px; } .stages em { display: inline-block; } }
+.pot { display: grid; gap: 12px; } .pot p { margin: 0; } .pot-h { display: flex; align-items: center; gap: 12px; } .pot-h p { font-weight: 600; line-height: 1.3; }
+.pot dl { display: grid; gap: 8px; margin: 0; } .pot dl > div { display: grid; grid-template-columns: 130px 1fr; gap: 12px; } .pot dt { color: var(--muted); } .pot dd { margin: 0; }
+.pot.compact { gap: 9px; } .pot.compact dl { gap: 7px; } .pot.compact dl > div { grid-template-columns: 1fr; gap: 1px; } .pot.compact dt { font-size: 12.5px; }
+.grade { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 21px; font-weight: 700; color: #111; background: #9aa39d; } .gS { background: #f5c84c; } .gA { background: #7ed492; } .gB { background: #8cc4f0; } .gC { background: #c9cec9; }

@@ -26,6 +26,7 @@ Baixe em [Releases](https://github.com/zardzeprime/cobbledex/releases/latest).
 
 | Tecla | O que faz |
 | --- | --- |
+| `F6` | Liga a Pokédex de campo: mire num Pokémon selvagem e veja se vale a pena pegar |
 | `F9` | Lê a tela: batalha, PC, resumo do Pokémon ou o time na lateral |
 | `F8` | Troca de Pokémon ou de forma no painel, sem precisar do mouse |
 | `F7` | Guarda na Box o que foi lido |
@@ -35,6 +36,7 @@ O painel muda conforme a tela aberta no Cobblemon:
 
 - **Batalha**: fraquezas do adversário e quem usar. A forma regional é reconhecida pela cor do retrato; quando não dá para ter certeza, ele pergunta.
 - **PC ou resumo**: nível, forma, natureza, habilidade e golpes do Pokémon selecionado, se ele já está no seu time ou na Box, e o que trocar para chegar na build sugerida.
+- **Pokémon na mira**: nota competitiva de S a D (pelo que ele vira evoluindo), papel, quantas ameaças comuns ele vence, o que acrescenta ao seu time e o que conferir depois de capturar. IV, natureza e habilidade de um selvagem não são enviados pelo servidor ao seu PC, então nem um mod de cliente mostraria.
 - **Andando pelo mundo**: os 6 do time na lateral, com um botão para guardar todos.
 
 Os outros Pokémon da grade do PC não têm nome na tela, então é preciso selecionar cada um. Pacotes de textura que redesenham essas telas impedem o reconhecimento delas; a batalha continua funcionando pelo texto.
