@@ -4,11 +4,12 @@ import { factsOf, respond, type Answer } from '../brain/assistant';
 import { desktop, useApp, type DesktopConfig } from '../lib';
 import { BlockView } from './Blocks';
 import { ReadingPanel, useReading } from './Screen';
+import { fighterOf } from './fighter';
 
 interface Msg { id: number; q: string; a?: Answer; llm?: string; err?: string }
 // conversa sobrevive a trocar de tela, mas não fica gravada em disco
 let history: Msg[] = [];
-const START = ['Monta um time com minha box', 'Build roubada do Garchomp', 'Counter de Dragonite', 'Onde acho Larvitar?', 'Dragonite ganha de Salamence?', 'O que faz Life Orb?'];
+const START = ['Monta um time com minha box', 'Build roubada do Garchomp', 'Counter de Dragonite', 'Onde acho Larvitar?', 'Dragonite ganha de Salamence?', 'O que faz Life Orb?', 'E se eu usar Luster Purge no Latios?'];
 export const RELEASES = 'https://github.com/zardzeprime/cobbledex/releases/latest';
 const SYSTEM = 'Você é o assistente do CobbleDex, especialista em Cobblemon. Responda em português do Brasil, direto, em no máximo 5 frases. Use SOMENTE os dados fornecidos; se eles não bastarem, diga que não sabe. Mantenha nomes de golpes, habilidades e itens em inglês.';
 
@@ -31,8 +32,9 @@ export default function AssistantView() {
     const last = [...history].reverse().find((m) => m.a?.last)?.a?.last;
     setMsgs((m) => [...m, { id, q }]);
     try {
+      const slots = (await Promise.all(team.slots.map((s) => (s ? fighterOf({ ...s, level: 50 }) : null)))).filter((f) => !!f);
       const a = await respond(q, {
-        dex, db, drops, levelCap, last,
+        slots, dex, db, drops, levelCap, last,
         box: box.map((b) => ({ pokemonId: b.pokemonId, form: b.form })),
         team: team.slots.filter((s) => !!s).map((s) => ({ pokemonId: s!.pokemonId, form: s!.variantKey }))
       }, (s) => setBusy(s));

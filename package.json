@@ -1,6 +1,6 @@
 {
   "name": "cobbledex",
-  "version": "4.6.0",
+  "version": "4.7.0",
   "private": true,
   "description": "Pokédex, builds, times e leitura de tela para Cobblemon e Cobbleverse",
   "type": "module",

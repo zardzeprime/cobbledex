@@ -3,7 +3,8 @@ import { HELD_ITEMS_CATALOG, type HeldItemInfo } from '../data/itemsCatalog';
 import { ALL_TYPES, TYPE_META, computeDefenseMatchups } from '../data/typesChart';
 import type { DexIndexItem, PokemonDetail, PokemonType } from '../types/pokemon';
 import { duel, type Fighter, type Matchup } from './battle';
-import { evText, getBuilds, toId, variantOf, type BrainDb, type Build } from './builds';
+import { bestIdea, bestSlot, opine, type Opinion } from './debate';
+import { evText, getBuilds, learnset, toId, variantOf, type BrainDb, type Build } from './builds';
 import { isCobblemon } from '../data/game';
 import { analyzePlan, buildCarryTeam, type GamePlan } from './plan';
 import { threatPanel, buildTeam, dexPool, findCounters, findPartners, memberFor, monoPool, prefilterVs, type Counter, type Partner, type Pick, type TeamPlan } from './team';
@@ -19,6 +20,7 @@ export type Block =
   | { t: 'evo'; pokemon: PokemonDetail }
   | { t: 'weak'; id: number; name: string; slug: string; types: PokemonType[]; ability?: string }
   | { t: 'duel'; a: Fighter; b: Fighter; r: Matchup }
+  | { t: 'debate'; id: number; slug: string; name: string; out: string[]; into: string[]; op: Opinion }
   | { t: 'partners'; target: string; list: Partner[] }
   | { t: 'list'; title: string; list: { p: DexIndexItem; note: string }[] }
   | { t: 'info'; title: string; tag: string; text: string; itemSlug?: string; type?: PokemonType };
@@ -30,9 +32,11 @@ export interface Ctx {
   box: Pick[];
   team: Pick[];
   levelCap?: number;
-  last?: { id: number; form: string };
+  /** o time com os sets da pessoa, para discutir mudanças */
+  slots?: Fighter[];
+  last?: { id: number; form: string; move?: string };
 }
-export interface Answer { intent: string; blocks: Block[]; chips: string[]; last?: { id: number; form: string } }
+export interface Answer { intent: string; blocks: Block[]; chips: string[]; last?: { id: number; form: string; move?: string } }
 
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’.]/g, '').replace(/[^a-z0-9♀♂]+/g, ' ').trim();
 
@@ -108,6 +112,16 @@ function longest<T>(q: string, list: Iterable<[T, string[]]>): T | null {
   return best;
 }
 
+/** Todos os golpes citados, do nome mais longo para o mais curto, na ordem em que aparecem. */
+function movesIn(q: string, db: BrainDb): string[] {
+  const out: { id: string; at: number }[] = [];
+  let hay = ` ${q} `;
+  const names = Object.entries(db.moves).flatMap(([id, m]) => [...new Set([m[8] || '', m[0]].map(plain))].filter((n) => n.length > 3).map((n) => [id, n] as const)).sort((a, b) => b[1].length - a[1].length);
+  for (const [id, n] of names) { const at = hay.indexOf(` ${n} `); if (at >= 0) { out.push({ id, at }); hay = hay.slice(0, at + 1) + '#'.repeat(n.length) + hay.slice(at + 1 + n.length); } }
+  return out.sort((a, b) => a.at - b.at).map((x) => x.id);
+}
+const IDEA = /\b(e se|por ?que|porq|vale|compensa|troc\w*|coloc\w*|bot\w+|poe|por|us(?:ar|o|asse|ando)|tir\w+|substitu\w*|prefir\w*|lugar|em vez|outro golpe|muda\w*)\b/;
+
 const CLIMATE = [
   { re: /\b(chuva|rain)\b/, name: 'chuva', set: ['drizzle'], use: ['swiftswim', 'raindish', 'hydration'] },
   { re: /\b(sol|sun)\b/, name: 'sol', set: ['drought'], use: ['chlorophyll', 'solarpower', 'protosynthesis'] },
@@ -143,6 +157,43 @@ export async function respond(text: string, ctx: Ctx, onProgress?: (s: string) =
   if (!q) return done('vazio', [{ t: 'text', text: 'Me diz um Pokémon ou o que você quer montar.' }], DEFAULT_CHIPS);
   if (has(q, /^(oi|ola|eai|e ai|salve|opa|fala|bom dia|boa tarde|boa noite|ajuda|help|menu)\b/) && !first)
     return done('oi', [{ t: 'text', text: 'Posso montar builds e times, dizer quem ganha de quem, onde cada Pokémon nasce, como evolui, quem dropa um item e o que faz cada golpe, habilidade ou item. Pergunta do seu jeito.' }], DEFAULT_CHIPS);
+
+  // Discussão: mudar um golpe de alguém do time
+  const cited = has(q, IDEA) ? movesIn(q, db) : [];
+  if (found.length < 2 && (cited.length || (first && has(q, /\boutro golpe\b/))) && !has(q, /\b(onde|dropa?|evolu\w*)\b/)) {
+    const slots = ctx.slots || [], owner = first ? slots.find((f) => f.id === first.p.id) : slots.find((f) => f.id === ctx.last?.id) || slots.find((f) => cited.some((m) => f.moves.includes(m)));
+    const id = first?.p.id ?? owner?.id, p = id ? await detail(id) : null;
+    const f = owner || (first && (await memberFor({ pokemonId: first.p.id, form: first.form }, db, 50, ctx.levelCap))?.fighter);
+    if (p && f) {
+      const v = ['base', ...(first?.p.formList || ctx.dex.find((x) => x.id === p.id)?.formList || []).map((x) => x[0])].map((k) => variantOf(p, k)).find((x) => x.showdownSlug === f.slug) || variantOf(p, first?.form), learns = learnset(v, ctx.levelCap);
+      const others = slots.filter((x) => x !== owner), team = [...others, f], foes = await threatPanel(dex, db);
+      let into = cited.filter((m) => !f.moves.includes(m));
+      const out = cited.filter((m) => f.moves.includes(m));
+      if (!into.length && ctx.last?.move && !f.moves.includes(ctx.last.move) && has(q, /\b(lugar|em vez|tir\w+|troc\w*)\b/)) into = [ctx.last.move];
+      const nm2 = (m: string) => db.moves[m][8] || db.moves[m][0];
+      const end = (blocks: Block[], chips: string[], move?: string): Answer => ({ intent: 'debate', blocks, chips, last: { id: f.id, form: first?.form || ctx.last?.form || 'base', move } });
+      const no = into.find((m) => !learns.has(m));
+      if (no) return end([{ t: 'text', text: `${f.name} não aprende ${nm2(no)}${ctx.levelCap ? ' até o limite de nível que você definiu' : ''}.` }], [`Por que não outro golpe no ${f.name}?`, `Build do ${f.name}`]);
+      const pre: Block[] = owner ? [] : [{ t: 'text', text: `${f.name} não está no seu time, então comparei com a build que eu sugiro.` }];
+      const show = (now: Fighter, op: Opinion): Block => ({ t: 'debate', id: f.id, slug: f.slug, name: f.name, out: f.moves.filter((m) => !now.moves.includes(m)), into: now.moves.filter((m) => !f.moves.includes(m)), op });
+      if (!into.length && !out.length) {
+        const idea = bestIdea(f, [...learns.keys()], others, foes, db);
+        if (!idea) return end([{ t: 'text', text: `Não achei outro golpe útil para ${f.name}.` }], [`Build do ${f.name}`]);
+        return end([...pre, { t: 'text', text: idea.op.tone === 'good' ? 'Testei os outros golpes que ele aprende. A melhor mudança seria esta:' : 'Testei os outros golpes que ele aprende e nenhum melhora de verdade. O que chega mais perto:' }, show(idea.now, idea.op)], [`Quem combina com ${f.name}?`]);
+      }
+      let now: Fighter = f;
+      if (out.length && into.length) now = { ...f, moves: f.moves.map((m) => (m === out[0] ? into[0] : m)) };
+      else if (into.length) now = bestSlot(f, into[0], others, foes, db);
+      else now = { ...f, moves: f.moves.filter((m) => m !== out[0]) };
+      const op = opine(team, [...others, now], others.length, foes, db);
+      if (op) {
+        if (into.length && !out.length && f.moves.length === 4) pre.push({ t: 'text', text: `O melhor lugar para ${nm2(into[0])} é no lugar de ${nm2(f.moves.find((m) => !now.moves.includes(m))!)}.` });
+        if (!into.length) pre.push({ t: 'text', text: `É isto que ${f.name} perde sem ${nm2(out[0])}:` });
+        const left = f.moves.filter((m) => now.moves.includes(m) && !into.includes(m)).slice(0, 2);
+        return end([...pre, show(now, op)], [...(into.length ? left.map((m) => `E no lugar de ${nm2(m)}?`) : []), `Por que não outro golpe no ${f.name}?`, `Quem combina com ${f.name}?`], into[0]);
+      }
+    }
+  }
 
   // Duelo: dois Pokémon citados
   if (found.length >= 2 && !wantsTeam && !(has(q, /counter/) && found.length === 1)) {
@@ -271,6 +322,7 @@ export function factsOf(a: Answer, db: BrainDb): string {
       case 'counters': return `Counters de ${b.target} (${b.from === 'box' ? 'box do jogador' : 'dex'}): ` + b.list.map((c) => `${c.name} com ${mv(c.move)} ${c.min}-${c.max}%`).join('; ');
       case 'team': return `Time sugerido: ` + b.plan.members.map((m) => `${m.fighter.name} (${m.build.item}; ${m.build.moves.map(mv).join(', ')})`).join('; ') + `. ${b.game ? b.game.steps.join(' ') : ''} Vence ${b.plan.covered} de ${b.plan.total} ameaças. ${b.plan.notes.join(' ')}`;
       case 'duel': return `${b.a.name} vs ${b.b.name}: ${b.r.mine ? `${mv(b.r.mine.move)} tira ${b.r.mine.min}-${b.r.mine.max}%` : 'sem dano'}; leva ${b.r.theirs ? `${mv(b.r.theirs.move)} ${b.r.theirs.min}-${b.r.theirs.max}%` : 'nada'}; ${b.r.faster ? 'é mais rápido' : 'é mais lento'}.`;
+      case 'debate': return `${b.name}: trocar ${b.out.map(mv).join(', ') || 'nada'} por ${b.into.map(mv).join(', ') || 'nada'}. ${b.op.title} A favor: ${b.op.pros.join(' ') || 'nada relevante'} Contra: ${b.op.cons.join(' ') || 'nada relevante'} ${b.op.tips.map((t) => t.text).join(' ')}`;
       case 'weak': { const m = computeDefenseMatchups(b.types, b.ability); return `${b.name}: fraco a ${[...m.quadWeak.map((t) => `${t} 4x`), ...m.weak].join(', ')}; imune a ${m.immune.join(', ') || 'nada'}.`; }
       case 'spawn': return `${b.pokemon.name} nasce em: ${b.pokemon.spawns.slice(0, 4).map((s) => `${s.biomes.join('/')} (${s.bucket}, nv ${s.level}, ${s.time})`).join('; ') || b.pokemon.cobbleverseSpawn?.spawn || 'sem spawn natural'}`;
       case 'evo': return `${b.pokemon.name}: linha evolutiva carregada na tela.`;

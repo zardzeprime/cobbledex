@@ -10,6 +10,7 @@ import { getTypeLabel } from '../data/typesChart';
 import { ItemTag, MoveTag, Sprite, TypeChip } from '../ui';
 import { BuildCard, EvoTree, SpawnList } from './PokemonView';
 import { PlanView } from './PlanView';
+import { OpinionView } from './Debate';
 import { TypeMatchups } from './Matchups';
 
 export function CounterList({ list, compact }: { list: Counter[]; compact?: boolean }) {
@@ -74,6 +75,12 @@ export function BlockView({ b }: { b: Block }) {
     case 'spawn': return <div className="block"><h3>Onde achar {b.pokemon.name}</h3><SpawnList p={b.pokemon} limit={6} /><button type="button" className="link" onClick={() => go(`/pokemon/${b.pokemon.slug}/onde`)}>Ver tudo: drops, captura e montaria</button></div>;
     case 'evo': return <div className="block"><h3>Evolução de {b.pokemon.name}</h3><EvoTree p={b.pokemon} /></div>;
     case 'weak': return <div className="block"><div className="block-h">{b.id > 0 && <Sprite id={b.id} size={48} mode="art" />}<h3>{b.name}</h3><span className="types">{b.types.map((t) => <TypeChip key={t} type={t} small />)}</span></div><TypeMatchups types={b.types} abilities={b.ability ? [b.ability] : []} /></div>;
+    case 'debate':
+      return (
+        <div className="debate"><div className="block-h"><Sprite id={b.id} slug={b.slug} size={56} name={b.name} mode="art" /><h3>{b.name}</h3></div>
+          <div className="row wrap">{b.out.map((m) => <span key={m} className="row"><span className="muted small">Sai</span><MoveTag id={m} /></span>)}{b.into.map((m) => <span key={m} className="row"><span className="muted small">Entra</span><MoveTag id={m} /></span>)}</div>
+          <OpinionView op={b.op} /></div>
+      );
     case 'duel': {
       const { a, b: z, r } = b;
       return <div className="block"><div className="versus"><Sprite id={a.id} slug={a.slug} size={72} mode="art" /><div><h3>{r.score >= 55 ? `${a.name} ganha` : r.score >= 45 ? 'Briga parelha' : `${z.name} ganha`}</h3><small className="muted">{r.faster === null ? 'mesma Speed' : `${r.faster ? a.name : z.name} age primeiro`}</small></div><Sprite id={z.id} slug={z.slug} size={72} mode="art" /></div>

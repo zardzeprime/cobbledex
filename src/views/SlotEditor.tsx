@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { loadPokemonDetail } from '../data/dataStore';
 import { HELD_ITEMS_CATALOG, resolveHeldItem } from '../data/itemsCatalog';
 import { game, itemExists } from '../data/game';
@@ -70,7 +70,7 @@ function MovePick({ v, value, taken, onChange, cap }: { v: ActiveVariant; value:
   );
 }
 
-export function SetEditor({ p, set, onChange }: { p: PokemonDetail; set: EditSet; onChange: (s: EditSet) => void }) {
+export function SetEditor({ p, set, onChange, note }: { p: PokemonDetail; set: EditSet; onChange: (s: EditSet) => void; /** aparece logo abaixo dos golpes */ note?: ReactNode }) {
   const { db, settings, levelCap } = useApp();
   const v = variantOf(p, set.variantKey);
   const variants = useMemo(() => buildVariantsList(p).filter((x) => !/bias$|-totem$/.test(x.showdownSlug)), [p]);
@@ -93,6 +93,7 @@ export function SetEditor({ p, set, onChange }: { p: PokemonDetail; set: EditSet
       </div>
       {builds.length > 0 && <div className="row wrap"><span className="muted small">Builds prontas:</span>{builds.map((b, i) => <button key={i} type="button" className="chip" onClick={() => onChange(fromBuild(b, set))}>{b.title} · {b.item}</button>)}</div>}
       <div className="seted-moves">{[0, 1, 2, 3].map((i) => <MovePick key={i} v={v} cap={levelCap} value={set.moves[i] || ''} taken={set.moves} onChange={(id) => up({ moves: [0, 1, 2, 3].map((k) => (k === i ? id : set.moves[k] || '')) })} />)}</div>
+      {note}
       <div className="seted-grid">
         <label className="field"><span>Ability</span><select value={set.abilityId} onChange={(e) => up({ abilityId: e.target.value })}>{!v.abilities.some((a) => a.id === set.abilityId) && <option value={set.abilityId}>Escolher</option>}{v.abilities.filter((a, i, l) => l.findIndex((x) => x.id === a.id) === i).map((a) => <option key={a.id} value={a.id}>{abilityName(db, a.id, settings.lang)}{a.hidden ? ' (oculta)' : ''}</option>)}</select></label>
         <label className="field"><span>Item</span><select value={item?.enName || ''} onChange={(e) => up({ itemId: e.target.value })}><option value="">Nenhum</option>{items.map((n) => <option key={n} value={n}>{settings.lang === 'en' ? n : resolveHeldItem(n).ptName}</option>)}</select></label>

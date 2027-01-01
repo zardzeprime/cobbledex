@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ClipboardPaste, Copy, Plus, Swords, Trash2, Wand2, X } from 'lucide-react';
 import { loadPokemonDetail } from '../data/dataStore';
 import { ALL_TYPES, computeDefenseMatchups, getTypeLabel } from '../data/typesChart';
 import { resolveHeldItem } from '../data/itemsCatalog';
-import { duel, makeFighter, type Fighter } from '../brain/battle';
+import { duel, type Fighter } from '../brain/battle';
 import { buildTeam, dexPool, monoPool, threatPanel, type Pick } from '../brain/team';
 import { buildCarryTeam, type CarryChoice } from '../brain/plan';
 import { PlanView, usePlan } from './PlanView';
@@ -12,16 +12,14 @@ import type { PokemonType } from '../types/pokemon';
 import { getBuilds, variantOf } from '../brain/builds';
 import { emptyTeam, useApp, type Slot } from '../lib';
 import { slotFrom } from '../App';
+import { fighterOf } from './fighter';
+import { DebatePanel, useDebate } from './Debate';
 import { Empty, ItemTag, Modal, MoveTag, NumberField, PokemonPicker, Seg, Sprite, TypeChip } from '../ui';
 import { TeamReadView } from './Blocks';
 import { SetEditor, ZERO, useDetail } from './SlotEditor';
 import { exportTeam, importTeam } from './team-io';
 
-export async function fighterOf(s: Slot, level = 50): Promise<Fighter | null> {
-  const p = await loadPokemonDetail(s.pokemonId);
-  if (!p) return null;
-  return makeFighter(p, variantOf(p, s.variantKey), { ability: s.abilityId, item: s.itemId ? resolveHeldItem(s.itemId).enName : '', nature: s.nature || 'Hardy', evs: s.evs || ZERO, tera: s.tera, moves: s.moves }, s.level || level);
-}
+export { fighterOf };
 
 export default function TeamView() {
   const { box, setBox, addToBox, addToTeam, team, teams, setTeams, patchTeam, db, dex, levelCap, go, toast, sendToCalc } = useApp();
@@ -33,6 +31,7 @@ export default function TeamView() {
   const [busy, setBusy] = useState('');
   const [notes, setNotes] = useState<string[]>([]);
   const [del, setDel] = useState(false);
+  const debate = useDebate();
   const cancel = useRef(false);
   useEffect(() => () => { cancel.current = true; }, []);
 
@@ -144,6 +143,7 @@ export default function TeamView() {
             </article>
           ) : <button key={i} type="button" className="slot add" onClick={() => setPicking(i)}><Plus size={22} /><span>Adicionar</span></button>)}
         </div>
+        {debate && edit === null && <DebatePanel d={debate} slots={team.slots} onSlot={setSlot} />}
         <div className="row wrap teamgo">
           {filled > 0 && filled < 6 && box.length > 0 && <button type="button" className="btn" disabled={!!busy} onClick={() => void build('box', true)}><Wand2 size={16} />Completar com a Box</button>}
           {filled > 0 && filled < 6 && <button type="button" className="btn" disabled={!!busy} onClick={() => void build('dex', true)}><Wand2 size={16} />Completar com qualquer um</button>}
@@ -159,7 +159,7 @@ export default function TeamView() {
       {typeof picking === 'number' && <PokemonPicker title={team.mono ? `Adicionar ao monotype ${getTypeLabel(team.mono)}` : 'Adicionar ao time'} only={team.mono} chosen={new Set(box.map((b) => b.pokemonId))} onClose={() => setPicking(null)} onPick={(id, form) => void put(picking, id, form)} />}
       {editing && edit !== null && (
         <Modal title="Editar" wide onClose={() => setEdit(null)}>
-          <SlotForm s={editing} onChange={(s) => setSlot(edit, s)} />
+          <SlotForm s={editing} onChange={(s) => setSlot(edit, s)} note={debate?.i === edit && <DebatePanel d={debate} slots={team.slots} onSlot={setSlot} />} />
           <div className="row end"><button type="button" className="btn quiet" onClick={() => go(`/pokemon/${editing.slug}`)}>Ver ficha</button><button type="button" className="btn primary" onClick={() => setEdit(null)}>Pronto</button></div>
         </Modal>
       )}
@@ -207,13 +207,13 @@ function BoxCell({ id, form, level, inTeam, onAdd, onRemove }: { id: number; for
   );
 }
 
-function SlotForm({ s, onChange }: { s: Slot; onChange: (s: Slot) => void }) {
+function SlotForm({ s, onChange, note }: { s: Slot; onChange: (s: Slot) => void; note?: ReactNode }) {
   const p = useDetail(s.pokemonId);
   if (!p) return <div className="boot small">Carregando…</div>;
   return (
     <>
       <label className="check"><input type="checkbox" checked={!!s.shiny} onChange={(e) => onChange({ ...s, shiny: e.target.checked })} />Shiny</label>
-      <SetEditor p={p} set={{ variantKey: s.variantKey, abilityId: s.abilityId, itemId: s.itemId, nature: s.nature || 'Hardy', evs: s.evs || ZERO, tera: s.tera || null, moves: s.moves, level: s.level || 50 }}
+      <SetEditor note={note} p={p} set={{ variantKey: s.variantKey, abilityId: s.abilityId, itemId: s.itemId, nature: s.nature || 'Hardy', evs: s.evs || ZERO, tera: s.tera || null, moves: s.moves, level: s.level || 50 }}
         onChange={(x) => onChange({ ...s, ...x })} />
     </>
   );
