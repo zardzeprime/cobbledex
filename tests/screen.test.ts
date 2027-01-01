@@ -40,6 +40,17 @@ describe('reconhece a tela aberta', () => {
     expect(r.mons[0]).toMatchObject({ name, level, form, sure: true, nature, ability, side: 'mine' });
     expect(r.mons[0].moves).toEqual(moves);
   });
+  // Mundo Cobblemon: janela maximizada em 1920×1080, interface 2, em inglês
+  it('configuração real de quem usa o app', async () => {
+    const [pc, info, party, bat, aim] = [await read('tela-real-pc'), await read('tela-real-info'), await read('tela-real-party'), await read('tela-real-bat'), await read('tela-real-mira')];
+    expect(pc).toMatchObject({ kind: 'box', mons: [{ name: 'Ninetales', level: 72, form: 'alola', nature: 'Timid', ability: 'snowwarning', moves: ['auroraveil', 'blizzard', 'dazzlinggleam', 'encore'] }] });
+    expect(info).toMatchObject({ kind: 'box', mons: [{ name: 'Ninetales', nature: 'Timid', ability: 'snowwarning' }] });
+    expect(party.kind).toBe('party');
+    expect(party.mons.map((m) => m.level)).toEqual([50, 48, 51, 62, 100, 9]);
+    expect(bat.kind).toBe('battle');
+    expect(bat.mons.find((m) => m.side === 'foe')).toMatchObject({ name: 'Ninetales', level: 60, form: 'alola' });
+    expect(aim).toMatchObject({ kind: 'wild', mons: [{ name: 'Gible', level: 24 }] });
+  });
   it('captura reescalada, com as letras borradas', async () => {
     const a = await read('tela-pc-g3', [1919, 1079]), b = await read('tela-pc-g4', [1920, 1080], 0.75), c = await read('tela-party-g3', [1919, 1079]);
     expect(a.mons[0]).toMatchObject({ name: 'Ninetales', level: 72, form: 'alola', ability: 'snowwarning' });

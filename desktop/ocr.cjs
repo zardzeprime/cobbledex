@@ -450,7 +450,9 @@ function readAll(img, { auto = false, generic = false, aim = false } = {}) {
       if (auto && !hasBattle(words)) return { words: [], scene: null };
       words = words.concat(await readRegion(img, ALLY, scale, 1000));
       const lvs = words.filter((w) => /^[nl][vyu]/i.test(w.text));
-      if (lvs.length) {
+      // o time na lateral também tem "Lv." no canto esquerdo: sem placa do adversário, não é batalha
+      const side = findParty(img);
+      if (lvs.some((w) => w.x > 0.5) || (lvs.length && !side)) {
         const first = (foe) => lvs.filter((w) => (w.x > 0.5) === foe).sort((a, b) => a.y - b.y)[0];
         const [f, a] = [first(true), first(false)];
         return { words, scene: { kind: 'battle', foe: (f && battleColors(img, f, true)) || null, ally: (a && battleColors(img, a, false)) || null } };
@@ -459,7 +461,6 @@ function readAll(img, { auto = false, generic = false, aim = false } = {}) {
       const aimed = await readAim(img);
       if (aimed.length) return { words: aimed, scene: { kind: 'wild' } };
       words = await readRegion(img, FULL, Math.min(scale, 2), 2000);
-      const side = findParty(img);
       return { words, scene: side ? await readParty(img, side) : null };
     };
     try {
