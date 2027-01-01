@@ -5,7 +5,8 @@ import type { DexIndexItem, PokemonDetail, PokemonType } from '../types/pokemon'
 import { duel, type Fighter, type Matchup } from './battle';
 import { evText, getBuilds, toId, variantOf, type BrainDb, type Build } from './builds';
 import { isCobblemon } from '../data/game';
-import { buildTeam, dexPool, findCounters, findPartners, memberFor, monoPool, prefilterVs, type Counter, type Partner, type Pick, type TeamPlan } from './team';
+import { analyzePlan, buildCarryTeam, type GamePlan } from './plan';
+import { threatPanel, buildTeam, dexPool, findCounters, findPartners, memberFor, monoPool, prefilterVs, type Counter, type Partner, type Pick, type TeamPlan } from './team';
 
 export interface DropItem { en: string; pt: string; mod: string; from: [number, string, string][] }
 
@@ -13,7 +14,7 @@ export type Block =
   | { t: 'text'; text: string }
   | { t: 'build'; pokemon: PokemonDetail; form: string; builds: Build[] }
   | { t: 'counters'; target: string; slug: string; id: number; from: 'box' | 'dex'; list: Counter[] }
-  | { t: 'team'; plan: TeamPlan; from: 'box' | 'dex'; mono?: PokemonType }
+  | { t: 'team'; plan: TeamPlan; from: 'box' | 'dex'; mono?: PokemonType; game?: GamePlan; carry?: { pokemonId: number; form: string } }
   | { t: 'spawn'; pokemon: PokemonDetail }
   | { t: 'evo'; pokemon: PokemonDetail }
   | { t: 'weak'; id: number; name: string; slug: string; types: PokemonType[]; ability?: string }
@@ -114,7 +115,7 @@ const CLIMATE = [
   { re: /\b(neve|snow|granizo)\b/, name: 'neve', set: ['snowwarning'], use: ['slushrush', 'icebody', 'snowcloak'] }
 ];
 const has = (q: string, re: RegExp) => re.test(q);
-const DEFAULT_CHIPS = ['Monta um time com minha box', 'Monotype Psychic', 'Quem combina com Gengar?', isCobblemon ? 'Onde acho Larvitar?' : 'Counter de Dragonite'];
+const DEFAULT_CHIPS = ['Monta um time com minha box', 'Hypercarry com Armarouge', 'Quem combina com Gengar?', isCobblemon ? 'Onde acho Larvitar?' : 'Counter de Dragonite'];
 
 /** Entende a pergunta em português e responde só com dados locais. */
 export async function respond(text: string, ctx: Ctx, onProgress?: (s: string) => void): Promise<Answer> {
@@ -134,7 +135,8 @@ export async function respond(text: string, ctx: Ctx, onProgress?: (s: string) =
   const nm = first ? (first.form === 'base' ? first.p.name : `${first.p.name} ${first.p.formList?.find(([i]) => i === first.form)?.[1] || ''}`.trim()) : '';
   const mono = has(q, /\b(mono|monotype|monotipo|monotipe)\b/);
   const wantsMate = has(q, /\b(combin\w*|sinergia|parceir\w*|dupla|junto)\b/);
-  const wantsTeam = mono || has(q, /\b(time|equipe|team|squad|sexteto)\b/);
+  const wantsCarry = has(q, /\b(hyper ?carry|hipercarry|carry|carrega\w*|carregar|em volta|em torno|power ?up)\b/);
+  const wantsTeam = mono || wantsCarry || has(q, /\b(time|equipe|team|squad|sexteto)\b/);
   const wantsCounter = has(q, /\b(counter|countera|counterar|contra|ganh\w* d[aeo]s?|venc\w+|derrot\w+|responde|par(?:o|ar) [ao]|mat(?:o|ar?) [ao])\b/);
   const mineOnly = has(q, /\b(meu|meus|minha|minhas|box|caixa|tenho)\b/);
 
@@ -165,6 +167,15 @@ export async function respond(text: string, ctx: Ctx, onProgress?: (s: string) =
     const climate = CLIMATE.find((c) => c.re.test(q));
     const rule = types[0] || (mono ? first?.p.types[0] : undefined);
     const pool: Pick[] = !fromDex ? ctx.box : rule ? await monoPool(rule, dex, db, { legendaries: legends }) : dexPool(dex, db, { legendaries: legends });
+    if (wantsCarry) {
+      const wide = !fromDex ? pool : rule ? await monoPool(rule, dex, db, { legendaries: legends, limit: 999 }) : dexPool(dex, db, { legendaries: legends, limit: 999 });
+      const r = await buildCarryTeam(wide, dex, db, { carry: first ? { pokemonId: first.p.id, form: first.form } : undefined, mono: rule, levelCap: ctx.levelCap, onProgress });
+      if (r) {
+        const team = r.plan.members.map((m) => m.fighter);
+        const plan = analyzePlan(team, await threatPanel(dex, db), db, 0);
+        return done('carry', [{ t: 'team', plan: r.plan, from: fromDex ? 'dex' : 'box', mono: rule, game: plan || undefined, carry: r.carry.pick }], r.others.slice(0, 3).map((o) => `Hypercarry com ${o.name}`));
+      }
+    }
     const locked: Pick[] = found.map((f) => ({ pokemonId: f.p.id, form: f.form }));
     const pre: Block[] = [];
     if (climate) {
@@ -258,7 +269,7 @@ export function factsOf(a: Answer, db: BrainDb): string {
       case 'text': return b.text;
       case 'build': return `${b.pokemon.name} (${variantOf(b.pokemon, b.form).types.join('/')}):\n` + b.builds.map((x) => `- ${x.title}: ${x.item}, ${db.abilities[x.ability]?.[3]}, ${x.nature}, EVs ${evText(x.evs)}, golpes ${x.moves.map(mv).join(', ')}. ${x.plan}`).join('\n');
       case 'counters': return `Counters de ${b.target} (${b.from === 'box' ? 'box do jogador' : 'dex'}): ` + b.list.map((c) => `${c.name} com ${mv(c.move)} ${c.min}-${c.max}%`).join('; ');
-      case 'team': return `Time sugerido: ` + b.plan.members.map((m) => `${m.fighter.name} (${m.build.item}; ${m.build.moves.map(mv).join(', ')})`).join('; ') + `. Vence ${b.plan.covered} de ${b.plan.total} ameaças. ${b.plan.notes.join(' ')}`;
+      case 'team': return `Time sugerido: ` + b.plan.members.map((m) => `${m.fighter.name} (${m.build.item}; ${m.build.moves.map(mv).join(', ')})`).join('; ') + `. ${b.game ? b.game.steps.join(' ') : ''} Vence ${b.plan.covered} de ${b.plan.total} ameaças. ${b.plan.notes.join(' ')}`;
       case 'duel': return `${b.a.name} vs ${b.b.name}: ${b.r.mine ? `${mv(b.r.mine.move)} tira ${b.r.mine.min}-${b.r.mine.max}%` : 'sem dano'}; leva ${b.r.theirs ? `${mv(b.r.theirs.move)} ${b.r.theirs.min}-${b.r.theirs.max}%` : 'nada'}; ${b.r.faster ? 'é mais rápido' : 'é mais lento'}.`;
       case 'weak': { const m = computeDefenseMatchups(b.types, b.ability); return `${b.name}: fraco a ${[...m.quadWeak.map((t) => `${t} 4x`), ...m.weak].join(', ')}; imune a ${m.immune.join(', ') || 'nada'}.`; }
       case 'spawn': return `${b.pokemon.name} nasce em: ${b.pokemon.spawns.slice(0, 4).map((s) => `${s.biomes.join('/')} (${s.bucket}, nv ${s.level}, ${s.time})`).join('; ') || b.pokemon.cobbleverseSpawn?.spawn || 'sem spawn natural'}`;

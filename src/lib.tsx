@@ -57,7 +57,7 @@ export interface Slot {
   evs?: Six;
   tera?: PokemonType | null;
 }
-export interface Team { id: string; name: string; slots: (Slot | null)[]; updatedAt: number; /** regra do time: só Pokémon deste tipo */ mono?: PokemonType }
+export interface Team { id: string; name: string; slots: (Slot | null)[]; updatedAt: number; /** regra do time: só Pokémon deste tipo */ mono?: PokemonType; /** hypercarry: o time é montado em volta de um só */ style?: 'carry'; carry?: { pokemonId: number; form: string } }
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const emptyTeam = (name = 'Time principal'): Team => ({ id: `team-${uid()}`, name, slots: [null, null, null, null, null, null], updatedAt: Date.now() });
 export function loadTeams(): Team[] {

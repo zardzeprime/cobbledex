@@ -79,7 +79,7 @@ const CLEAR = S('defog rapidspin mortalspin tidyup courtchange');
 const PIVOT = S('uturn voltswitch flipturn partingshot teleport chillyreception');
 const STATUS = S('spore sleeppowder willowisp thunderwave toxic glare nuzzle yawn lovelykiss hypnosis stunspore');
 const DISRUPT = S('taunt encore knockoff haze whirlwind roar dragontail trickroom leechseed substitute protect destinybond memento healingwish tailwind auroraveil reflect lightscreen trick painsplit partingshot');
-const BAD = S(
+export const BAD = S(
   'futuresight doomdesire steelbeam mindblown hyperbeam gigaimpact blastburn hydrocannon frenzyplant rockwrecker roaroftime prismaticlaser eternabeam meteorassault ' +
   'explosion selfdestruct mistyexplosion finalgambit solarbeam solarblade skyattack skullbash razorwind bounce dig dive fly phantomforce shadowforce focuspunch lastresort dreameater ' +
   'belch uproar thrash petaldance ragingfury synchronoise snore steelroller naturalgift fling spitup counter mirrorcoat metalburst bide endeavor superfang naturesmadness ' +
@@ -135,7 +135,7 @@ const ABILITY_BONUS: Record<string, number> = {
   drizzle: 3, sandstream: 2, snowwarning: 2, technician: 2, adaptability: 2, toughclaws: 2, magicbounce: 3, levitate: 1.5, prankster: 2, sheerforce: 2,
   poisonheal: 3, goodasgold: 3, beastboost: 3, moxie: 2, truant: -5, slowstart: -5, defeatist: -4, klutz: -3, stall: -3, normalize: -2
 };
-function bestAbility(variant: ActiveVariant, db: BrainDb): string {
+export function bestAbility(variant: ActiveVariant, db: BrainDb): string {
   const s = (id: string) => (db.abilities[id]?.[2] ?? 1) + (ABILITY_BONUS[id] || 0);
   return [...variant.abilities].sort((a, b) => s(b.id) - s(a.id))[0]?.id || '';
 }
@@ -194,6 +194,7 @@ function pickMoves(pool: string[], variant: ActiveVariant, ability: string, styl
     if (!mv) return -1;
     const attacks = picked.filter((p) => moves[p][2] !== 'T');
     if (mv[2] === 'T') {
+      if (id === 'curse' && variant.stats[5] >= 60) return 1; // perde Speed: só serve para quem já é lento
       const nStatus = picked.length - attacks.length;
       const has = (set: Set<string>) => picked.some((p) => set.has(p));
       let v = 0;

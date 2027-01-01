@@ -48,7 +48,9 @@ function toCalc(f: Fighter, db: BrainDb, opts: { boost?: number; side?: 'atk' | 
   const mon = new Pokemon(gen, name, {
     level: f.level,
     ability: db.abilities[f.ability]?.[3],
-    abilityOn: true,
+    // estas só valem depois de algo acontecer na luta; ligadas direto, inflariam o dano
+    abilityOn: !/^(flashfire|stakeout|analytic|plus|minus|electromorphosis)$/.test(f.ability),
+    boostedStat: /^(protosynthesis|quarkdrive)$/.test(f.ability) ? 'auto' : undefined,
     item: f.item || undefined,
     nature: f.nature,
     evs: { hp: f.evs[0], atk: f.evs[1], def: f.evs[2], spa: f.evs[3], spd: f.evs[4], spe: f.evs[5] },

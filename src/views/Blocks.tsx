@@ -9,6 +9,7 @@ import { slotFrom } from '../App';
 import { getTypeLabel } from '../data/typesChart';
 import { ItemTag, MoveTag, Sprite, TypeChip } from '../ui';
 import { BuildCard, EvoTree, SpawnList } from './PokemonView';
+import { PlanView } from './PlanView';
 import { TypeMatchups } from './Matchups';
 
 export function CounterList({ list, compact }: { list: Counter[]; compact?: boolean }) {
@@ -56,13 +57,15 @@ export function BlockView({ b }: { b: Block }) {
         const slots: (Slot | null)[] = [];
         for (const m of b.plan.members) { const p = await loadPokemonDetail(m.pick.pokemonId); if (p) slots.push(slotFrom(p, m.pick.form, m.build)); }
         while (slots.length < 6) slots.push(null);
-        if (team.slots.some(Boolean)) { const t = { ...emptyTeam(b.mono ? `Monotype ${getTypeLabel(b.mono)}` : b.from === 'box' ? 'Time da minha Box' : 'Time sugerido'), slots, mono: b.mono }; setTeams([...teams, t], t.id); } else patchTeam((t) => ({ ...t, slots, mono: b.mono }));
+        const lead = b.carry ? { style: 'carry' as const, carry: b.carry } : {};
+        if (team.slots.some(Boolean)) { const t = { ...emptyTeam(b.mono ? `Monotype ${getTypeLabel(b.mono)}` : b.from === 'box' ? 'Time da minha Box' : 'Time sugerido'), slots, mono: b.mono, ...lead }; setTeams([...teams, t], t.id); } else patchTeam((t) => ({ ...t, slots, mono: b.mono, ...lead }));
         toast('Time salvo');
         go('/time');
       };
       return (
         <div className="block"><div className="block-h"><h3>{b.from === 'box' ? 'Time com a sua Box' : 'Time sugerido'}</h3><small className="muted">responde a {b.plan.covered} de {b.plan.total} ameaças comuns</small><span className="spacer" /><button type="button" className="btn primary small" onClick={() => void use()}>Usar este time</button></div>
           <ul className="planlist">{b.plan.members.map((m, i) => <li key={m.fighter.slug}><Sprite id={m.pick.pokemonId} slug={m.fighter.slug} isBase={m.pick.form === 'base'} size={56} /><div><b>{m.fighter.name}</b><small>{m.build.title}</small>{b.plan.read.members[i].why[0] && <p className="small why1">{b.plan.read.members[i].why[0]}</p>}<div className="row wrap"><ItemTag name={m.build.item} why={m.build.itemWhy} /><span className="muted small">{abilityName(db, m.build.ability, settings.lang)} · {m.build.nature}</span></div><p className="small">{m.build.moves.map((x) => moveName(db, x, settings.lang)).join(', ')}</p></div></li>)}</ul>
+          {b.game && <PlanView short team={b.plan.members.map((m) => m.fighter)} g={b.game} />}
           <TeamReadView short team={b.plan.members.map((m) => m.fighter)} read={b.plan.read} />
           {b.plan.notes.length > 0 && <ul className="notes">{b.plan.notes.map((n) => <li key={n}>{n}</li>)}</ul>}</div>
       );

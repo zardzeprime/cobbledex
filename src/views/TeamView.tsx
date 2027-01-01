@@ -5,6 +5,8 @@ import { ALL_TYPES, computeDefenseMatchups, getTypeLabel } from '../data/typesCh
 import { resolveHeldItem } from '../data/itemsCatalog';
 import { duel, makeFighter, type Fighter } from '../brain/battle';
 import { buildTeam, dexPool, monoPool, threatPanel, type Pick } from '../brain/team';
+import { buildCarryTeam, type CarryChoice } from '../brain/plan';
+import { PlanView, usePlan } from './PlanView';
 import { readTeam } from '../brain/synergy';
 import type { PokemonType } from '../types/pokemon';
 import { getBuilds, variantOf } from '../brain/builds';
@@ -23,7 +25,8 @@ export async function fighterOf(s: Slot, level = 50): Promise<Fighter | null> {
 
 export default function TeamView() {
   const { box, setBox, addToBox, addToTeam, team, teams, setTeams, patchTeam, db, dex, levelCap, go, toast, sendToCalc } = useApp();
-  const [picking, setPicking] = useState<'box' | number | null>(null);
+  const [picking, setPicking] = useState<'box' | 'carry' | number | null>(null);
+  const [others, setOthers] = useState<{ team: string; from: 'box' | 'dex'; list: CarryChoice[] } | null>(null);
   const [edit, setEdit] = useState<number | null>(null);
   const [io, setIo] = useState<'in' | 'out' | null>(null);
   const [text, setText] = useState('');
@@ -38,13 +41,32 @@ export default function TeamView() {
     const p = await loadPokemonDetail(id);
     if (p) setSlot(i, slotFrom(p, form, getBuilds(p, variantOf(p, form), db, { levelCap })[0], box.find((b) => b.pokemonId === id && b.form === form)?.level));
   };
-  const build = async (from: 'box' | 'dex', complete = false) => {
+  const build = async (from: 'box' | 'dex', complete = false, around?: { pokemonId: number; form: string }) => {
     cancel.current = false;
     setNotes([]);
+    setOthers(null);
+    const byHand = around || team.carry;
     setBusy('Simulando duelos…');
     try {
       const mono = team.mono;
       const pool = from === 'box' ? box.map((b) => ({ pokemonId: b.pokemonId, form: b.form })) : mono ? await monoPool(mono, dex, db, { legendaries: false }) : dexPool(dex, db, { legendaries: false });
+      if (team.style === 'carry' && !complete) {
+        // suporte bom costuma ter tier baixo, então aqui entra todo mundo
+        const wide = from === 'box' ? pool : mono ? await monoPool(mono, dex, db, { legendaries: false, limit: 999 }) : dexPool(dex, db, { legendaries: false, limit: 999 });
+        const r = await buildCarryTeam(wide, dex, db, { carry: byHand, mono, levelCap, onProgress: setBusy, cancelled: () => cancel.current });
+        if (!r) { if (!cancel.current) toast(from === 'box' ? 'Sua Box não tem ninguém que carregue o time nessa regra' : 'Não achei um carregador para essa regra'); return; }
+        const slots: (Slot | null)[] = [];
+        for (const m of r.plan.members) { const p = await loadPokemonDetail(m.pick.pokemonId); if (p) slots.push(slotFrom(p, m.pick.form, m.build, box.find((b) => b.pokemonId === m.pick.pokemonId && b.form === m.pick.form)?.level)); }
+        while (slots.length < 6) slots.push(null);
+        const extra = { slots, mono, style: 'carry' as const, carry: r.carry.pick };
+        const t = { ...emptyTeam(`${r.carry.name} carrega`), ...extra };
+        // trocar de carregador atualiza o time que acabou de ser sugerido, sem encher a lista
+        const fresh = !team.slots.some(Boolean) || !!around;
+        if (fresh) patchTeam((x) => ({ ...x, ...extra, name: around || x.name === 'Time principal' ? t.name : x.name })); else setTeams([...teams, t], t.id);
+        setOthers({ team: fresh ? team.id : t.id, from, list: r.others });
+        toast(`Time montado em volta de ${r.carry.name}`);
+        return;
+      }
       // completar: quem já está no time fica exatamente como a pessoa montou
       const kept = complete ? team.slots.filter((s): s is Slot => !!s) : [];
       const locked: Pick[] = kept.map((s) => ({ pokemonId: s.pokemonId, form: s.variantKey, set: { title: '', source: 'auto', ability: s.abilityId, item: s.itemId ? resolveHeldItem(s.itemId).enName : '', itemAlt: [], itemWhy: '', nature: s.nature || 'Hardy', evs: s.evs || ZERO, tera: s.tera || null, moves: s.moves.filter(Boolean), altMoves: [], plan: '' } }));
@@ -99,6 +121,8 @@ export default function TeamView() {
             ? <select aria-label="Time ativo" value={team.id} onChange={(e) => { setTeams(teams, e.target.value); setNotes([]); }}>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select> : null}
           <input className="teamname" aria-label="Nome do time" value={team.name} maxLength={40} onChange={(e) => patchTeam((t) => ({ ...t, name: e.target.value }))} />
           <label className="monopick"><span>Regra</span><select aria-label="Regra do time" value={team.mono || ''} onChange={(e) => patchTeam((t) => ({ ...t, mono: (e.target.value || undefined) as PokemonType | undefined }))}><option value="">Livre</option>{ALL_TYPES.map((t) => <option key={t} value={t}>Monotype {getTypeLabel(t)}</option>)}</select></label>
+          <label className="monopick"><span>Estilo</span><select aria-label="Estilo do time" value={team.style || ''} onChange={(e) => patchTeam((t) => ({ ...t, style: e.target.value === 'carry' ? 'carry' : undefined, carry: undefined }))}><option value="">Equilibrado</option><option value="carry">Hypercarry</option></select></label>
+          {team.style === 'carry' && <span className="carrypick"><button type="button" className="btn" onClick={() => setPicking('carry')}>Carregador: {team.carry ? dex.find((p) => p.id === team.carry!.pokemonId)?.name : 'o melhor'}</button>{team.carry && <button type="button" className="icon-btn" aria-label="Escolher o melhor automaticamente" title="Escolher o melhor automaticamente" onClick={() => patchTeam((t) => ({ ...t, carry: undefined }))}><X size={16} /></button>}</span>}
           <span className="spacer" />
           <button type="button" className="btn quiet" onClick={() => { const t = emptyTeam(`Time ${teams.length + 1}`); setTeams([...teams, t], t.id); setNotes([]); }}><Plus size={16} />Novo</button>
           <button type="button" className="btn quiet" onClick={() => { setText(''); setIo('in'); }}><ClipboardPaste size={16} />Importar</button>
@@ -123,13 +147,15 @@ export default function TeamView() {
         <div className="row wrap teamgo">
           {filled > 0 && filled < 6 && box.length > 0 && <button type="button" className="btn" disabled={!!busy} onClick={() => void build('box', true)}><Wand2 size={16} />Completar com a Box</button>}
           {filled > 0 && filled < 6 && <button type="button" className="btn" disabled={!!busy} onClick={() => void build('dex', true)}><Wand2 size={16} />Completar com qualquer um</button>}
-          {!filled && <button type="button" className="btn" disabled={!!busy} onClick={() => void build('dex')}><Wand2 size={16} />{team.mono ? `Sugerir monotype ${getTypeLabel(team.mono)}` : 'Sugerir um time'}</button>}
+          {(!filled || team.style === 'carry') && <button type="button" className="btn" disabled={!!busy} onClick={() => void build('dex')}><Wand2 size={16} />{team.style === 'carry' ? 'Montar com qualquer Pokémon' : team.mono ? `Sugerir monotype ${getTypeLabel(team.mono)}` : 'Sugerir um time'}</button>}
         </div>
+        {others?.team === team.id && others.list.length > 0 && <div className="row wrap teamgo"><span className="muted small">Também carregam bem:</span>{others.list.map((c) => <button key={c.slug} type="button" className="chip" disabled={!!busy} title={`Vence ${c.wins} ameaças com a preparação dele`} onClick={() => void build(others.from, false, c.pick)}>{c.name}</button>)}</div>}
         {notes.length > 0 && <ul className="notes">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
       </div>
-      {filled > 0 && <Analysis slots={team.slots} mono={team.mono} />}
+      {filled > 0 && <Analysis slots={team.slots} mono={team.mono} carry={team.carry?.pokemonId} />}
 
       {picking === 'box' && <PokemonPicker title="Quais Pokémon você tem?" keepOpen chosen={new Set(box.map((b) => b.pokemonId))} onClose={() => setPicking(null)} onPick={(id, form) => { const n = dex.find((p) => p.id === id)?.name; toast(addToBox(id, form) ? `${n} foi para a Box` : `${n} já está na Box`); }} />}
+      {picking === 'carry' && <PokemonPicker title="Quem vai carregar o time?" only={team.mono} chosen={new Set(box.map((b) => b.pokemonId))} onClose={() => setPicking(null)} onPick={(pokemonId, form) => patchTeam((t) => ({ ...t, carry: { pokemonId, form } }))} />}
       {typeof picking === 'number' && <PokemonPicker title={team.mono ? `Adicionar ao monotype ${getTypeLabel(team.mono)}` : 'Adicionar ao time'} only={team.mono} chosen={new Set(box.map((b) => b.pokemonId))} onClose={() => setPicking(null)} onPick={(id, form) => void put(picking, id, form)} />}
       {editing && edit !== null && (
         <Modal title="Editar" wide onClose={() => setEdit(null)}>
@@ -193,11 +219,13 @@ function SlotForm({ s, onChange }: { s: Slot; onChange: (s: Slot) => void }) {
   );
 }
 
-function Analysis({ slots, mono }: { slots: (Slot | null)[]; mono?: PokemonType }) {
+function Analysis({ slots, mono, carry }: { slots: (Slot | null)[]; mono?: PokemonType; carry?: number }) {
   const { dex, db, sendToCalc } = useApp();
   const [f, setF] = useState<Fighter[]>([]);
   const [foes, setFoes] = useState<Fighter[]>([]);
-  const [tab, setTab] = useState<'plan' | 'types' | 'threats'>('plan');
+  const [tab, setTab] = useState<'game' | 'plan' | 'types' | 'threats'>('game');
+  const lead = f.findIndex((x) => x.id === carry);
+  const gp = usePlan(f, lead < 0 ? undefined : lead);
   const read = useMemo(() => readTeam(f, db), [f, db]);
   const out = mono ? f.filter((x) => !x.types.includes(mono)) : [];
   useEffect(() => { let on = true; Promise.all(slots.filter(Boolean).map((s) => fighterOf({ ...(s as Slot), level: 50 }))).then((x) => on && setF(x.filter(Boolean) as Fighter[])); return () => { on = false; }; }, [slots]);
@@ -208,9 +236,9 @@ function Analysis({ slots, mono }: { slots: (Slot | null)[]; mono?: PokemonType 
   const fmt = (n: number) => (n === 0 ? '0' : n === 0.5 ? '½' : n === 0.25 ? '¼' : n === 1 ? '' : `${n}×`);
   return (
     <div className="block">
-      <div className="block-h"><h2>Análise</h2><span className="spacer" /><Seg label="Análise" value={tab} onChange={setTab} options={[['plan', 'Como joga'], ['types', 'Defesa por tipo'], ['threats', 'Contra ameaças']]} /></div>
+      <div className="block-h"><h2>Análise</h2><span className="spacer" /><Seg label="Análise" value={tab} onChange={setTab} options={[['game', 'Plano de jogo'], ['plan', 'Papel de cada um'], ['types', 'Defesa por tipo'], ['threats', 'Contra ameaças']]} /></div>
       {out.length > 0 && <p className="bad small">{out.map((x) => x.name).join(', ')} {out.length > 1 ? 'não são' : 'não é'} do tipo {getTypeLabel(mono!)}.</p>}
-      {tab === 'plan' ? <TeamReadView team={f} read={read} /> : tab === 'types' ? (
+      {tab === 'game' ? <PlanView team={f} g={gp} /> : tab === 'plan' ? <TeamReadView team={f} read={read} /> : tab === 'types' ? (
         <div className="table-wrap"><table className="cover">
           <thead><tr><th>Ataque</th>{f.map((m, i) => <th key={i}><Sprite id={m.id} slug={m.slug} isBase={m.slug === dex.find((p) => p.id === m.id)?.slug} size={32} name={m.name} mode="art" /></th>)}<th>Resumo</th></tr></thead>
           <tbody>{rows.map(({ t, x, weak, res }) => (

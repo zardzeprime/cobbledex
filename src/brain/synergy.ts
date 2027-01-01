@@ -11,27 +11,27 @@ export interface SharedWeak { type: PokemonType; weak: number; text: string }
 export interface TeamRead { members: MemberNote[]; combos: Combo[]; weak: SharedWeak[]; missing: string[] }
 
 const S = (s: string) => new Set(s.split(' '));
-type Env = 'sun' | 'rain' | 'sand' | 'snow' | 'psychic' | 'electric' | 'grassy' | 'misty' | 'room';
-const ENV_NAME: Record<Env, string> = {
+export type Env = 'sun' | 'rain' | 'sand' | 'snow' | 'psychic' | 'electric' | 'grassy' | 'misty' | 'room';
+export const ENV_NAME: Record<Env, string> = {
   sun: 'sol', rain: 'chuva', sand: 'areia', snow: game.gen < 9 ? 'granizo (Hail)' : 'neve (Snow)',
   psychic: 'Psychic Terrain', electric: 'Electric Terrain', grassy: 'Grassy Terrain', misty: 'Misty Terrain', room: 'Trick Room'
 };
-const ENV_ABILITY: Record<string, Env> = {
+export const ENV_ABILITY: Record<string, Env> = {
   drought: 'sun', orichalcumpulse: 'sun', drizzle: 'rain', sandstream: 'sand', snowwarning: 'snow',
   psychicsurge: 'psychic', electricsurge: 'electric', hadronengine: 'electric', grassysurge: 'grassy', mistysurge: 'misty'
 };
-const ENV_MOVE: Record<string, Env> = {
+export const ENV_MOVE: Record<string, Env> = {
   sunnyday: 'sun', raindance: 'rain', sandstorm: 'sand', hail: 'snow', snowscape: 'snow', chillyreception: 'snow',
   psychicterrain: 'psychic', electricterrain: 'electric', grassyterrain: 'grassy', mistyterrain: 'misty', trickroom: 'room'
 };
 // quem aproveita: habilidade -> [campo, o que ganha, peso]
-const USE_ABILITY: Record<string, [Env, string, number][]> = {
+export const USE_ABILITY: Record<string, [Env, string, number][]> = {
   chlorophyll: [['sun', 'dobra a Speed', 9]], solarpower: [['sun', 'ganha 50% de SpA', 7]], protosynthesis: [['sun', 'aumenta o melhor status', 6]], flowergift: [['sun', 'ganha 50% de Atk', 5]],
   swiftswim: [['rain', 'dobra a Speed', 9]], raindish: [['rain', 'cura HP todo turno', 3]], hydration: [['rain', 'cura status todo turno', 4]], dryskin: [['rain', 'cura 1/8 do HP por turno', 4]],
   sandrush: [['sand', 'dobra a Speed', 9]], sandforce: [['sand', 'bate 30% mais forte com Rock, Ground e Steel', 6]],
   slushrush: [['snow', 'dobra a Speed', 9]], icebody: [['snow', 'cura HP todo turno', 3]], surgesurfer: [['electric', 'dobra a Speed', 9]], quarkdrive: [['electric', 'aumenta o melhor status', 6]]
 };
-const USE_MOVE: Record<string, [Env, string, number][]> = {
+export const USE_MOVE: Record<string, [Env, string, number][]> = {
   solarbeam: [['sun', 'solta sem carregar', 5]], solarblade: [['sun', 'solta sem carregar', 5]],
   hurricane: [['rain', 'nunca erra', 5]], thunder: [['rain', 'nunca erra', 5]], bleakwindstorm: [['rain', 'nunca erra', 4]],
   blizzard: [['snow', 'nunca erra', 5]], auroraveil: [['snow', 'só funciona nesse clima e corta o dano pela metade', 7]],

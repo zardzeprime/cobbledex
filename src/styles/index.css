@@ -263,3 +263,20 @@ table { border-collapse: collapse; width: 100%; font-size: 14px; } th { text-ali
 .readteam .weaks .type { flex: none; min-width: 76px; justify-content: center; }
 .readteam .notes li { margin: 0 0 4px; }
 @media (max-width: 1180px) { .gamepick { display: none; } }
+
+/* plano de jogo */
+.plan-h { display: flex; gap: 14px; align-items: center; }
+.plan-h h3 { margin: 0; font-size: 20px; }
+.stages { width: 100%; max-width: 760px; border-collapse: collapse; }
+.stages th { text-align: left; font-size: 13px; font-weight: 550; color: var(--muted); }
+.stages th, .stages td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stages em { font-style: normal; font-size: 13px; margin-left: 4px; }
+.readteam .steps { margin: 0; padding-left: 20px; display: grid; gap: 7px; max-width: 72ch; line-height: 1.45; }
+.readteam .calcs { display: grid; gap: 12px 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+.readteam .calcs li { display: flex; gap: 12px; align-items: flex-start; }
+.readteam .facts { display: grid; gap: 8px; max-width: 80ch; line-height: 1.5; }
+.carrypick { display: inline-flex; align-items: center; gap: 4px; }
+.stages td small { display: block; font-size: 13px; }
+.readteam.plan .table-wrap { margin-inline: 0; padding-inline: 0; }
+.block > .readteam.plan + .readteam, .planlist + .readteam { margin-top: 24px; }
+@media (max-width: 560px) { .stages th, .stages td { white-space: normal; padding-right: 8px; } .stages em { display: inline-block; } }

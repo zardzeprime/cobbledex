@@ -6,7 +6,7 @@ import { buildVariantsList } from '../utils/variantHelpers';
 import { combosOf, pairScore, readTeam, type TeamRead } from './synergy';
 import { duel, makeFighter, type Fighter } from './battle';
 
-export interface Pick { pokemonId: number; form: string; /** força uma habilidade (ex.: times de clima) */ ability?: string; /** set já escolhido pela pessoa: não é trocado */ set?: Build }
+export interface Pick { pokemonId: number; form: string; /** força uma habilidade (ex.: times de clima) */ ability?: string; /** set já escolhido pela pessoa: não é trocado */ set?: Build; /** notas já calculadas contra o painel de ameaças */ vs?: number[] }
 export interface Member { pick: Pick; fighter: Fighter; build: Build; power: number; vs: number[] }
 export interface TeamPlan { members: Member[]; score: number; covered: number; total: number; notes: string[]; weakTo: PokemonType[]; read: TeamRead }
 
@@ -80,6 +80,8 @@ function teamScore(team: Member[], n: number, db: BrainDb, mono?: PokemonType): 
   for (let i = 0; i < team.length; i++) for (let j = i + 1; j < team.length; j++) syn += pairScore(team[i].fighter, team[j].fighter, db);
   s += Math.min(90, syn * 0.8);
   if (team.some((m) => m.build.moves.some((x) => ['defog', 'rapidspin', 'mortalspin', 'tidyup'].includes(x)) || m.fighter.ability === 'magicbounce')) s += 6;
+  const choice = team.map((m) => m.build.item).filter((x) => x.startsWith('Choice'));
+  s -= (choice.length - new Set(choice).size) * 14 + Math.max(0, choice.length - 2) * 8;
   // no monotype, o que varia é o outro tipo
   const primary = new Set(team.map((m) => (mono ? m.fighter.types.find((t) => t !== mono) || mono : m.fighter.types[0])));
   s -= (team.length - primary.size) * 8;
@@ -102,7 +104,7 @@ export async function buildTeam(
     // duas builds por Pokémon: a segunda às vezes combina melhor com o resto
     for (const nth of order[i].set || order[i].ability || order.length > 80 ? [0] : [0, 1]) {
       const m = await memberFor(order[i], db, 50, opts.levelCap, nth);
-      if (m && (!opts.mono || order[i].set || m.fighter.types.includes(opts.mono))) cand.push({ ...m, vs: foes.map((f) => duel(m.fighter, f, db).score) });
+      if (m && (!opts.mono || order[i].set || m.fighter.types.includes(opts.mono))) cand.push({ ...m, vs: order[i].vs || foes.map((f) => duel(m.fighter, f, db).score) });
     }
     if (performance.now() - last > 40) {
       opts.onProgress?.(Math.round(((i + 1) / order.length) * 100));
