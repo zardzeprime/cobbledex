@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { RawScene } from './brain/reading';
+import type { GameEvent, Talk } from './brain/sage';
 import type { BrainDb } from './brain/builds';
 import type { DropItem } from './brain/assistant';
 import type { Fighter } from './brain/battle';
@@ -96,6 +97,14 @@ export interface DesktopConfig {
   hotkeyNext: string;
   /** liga a Pokédex de campo */
   hotkeyField: string;
+  /** o Sábio conta como foi a sessão */
+  hotkeySage: string;
+  /** comenta em voz alta o que acontece no jogo */
+  sage: boolean;
+  sageVoice: boolean;
+  sageVoiceName: string;
+  sageVolume: number;
+  sageTalk: Talk;
   /** guarda um print a cada leitura, para ajustar o reconhecimento */
   record: boolean;
   auto: boolean;
@@ -109,11 +118,24 @@ export interface DesktopConfig {
   generic: boolean;
 }
 export interface UpdateStatus { state: 'idle' | 'checking' | 'available' | 'downloading' | 'installing' | 'none' | 'error'; current: string; version?: string; pct?: number; portable?: boolean }
+/** Voz Alex, que roda neste PC depois de baixada. */
+export interface VoiceStatus { state: 'none' | 'downloading' | 'ready' | 'error'; pct?: number }
+/** Uma frase pronta para tocar. `fail`: não deu para gerar nenhuma. */
+export interface VoicePart { id: number; url?: string; end?: boolean; fail?: boolean }
 export interface DesktopApi {
   version: string;
   scan(): Promise<ScanResult>;
   onScan(cb: (r: ScanResult) => void): () => void;
-  onCommand(cb: (c: 'save' | 'next') => void): () => void;
+  onCommand(cb: (c: 'save' | 'next' | 'report') => void): () => void;
+  /** capturas, vitórias e avisos lidos do registro do Minecraft */
+  onGame(cb: (e: GameEvent) => void): () => void;
+  voiceStatus(): Promise<VoiceStatus>;
+  onVoiceStatus(cb: (s: VoiceStatus) => void): () => void;
+  voiceInstall(): void;
+  voiceSay(id: number, text: string): void;
+  voiceQuiet(): void;
+  voiceWarm(list: string[]): void;
+  onVoice(cb: (p: VoicePart) => void): () => void;
   /** liga ou desliga a Pokédex de campo */
   field(on: boolean): void;
   openShots(): void;

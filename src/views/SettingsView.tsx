@@ -6,6 +6,7 @@ import { desktop, useApp, type DesktopConfig } from '../lib';
 import { GAMES, game, type GameId } from '../data/game';
 import { NumberField, Seg } from '../ui';
 import { RELEASES } from './AssistantView';
+import { ALEX, speak, useAlex, useVoices } from './Sage';
 
 const Row = ({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) => <div className="set"><div><b>{title}</b>{hint && <small>{hint}</small>}</div><div className="set-c">{children}</div></div>;
 const Switch = ({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) => <button type="button" role="switch" aria-checked={on} aria-label={label} className="switch" onClick={() => onChange(!on)}><i /></button>;
@@ -81,6 +82,8 @@ function DesktopSettings() {
   const [models, setModels] = useState<string[] | null>(null);
   const [mem, setMem] = useState(0);
   const [img, setImg] = useState<string | null>(null);
+  const voices = useVoices();
+  const alex = useAlex();
   useEffect(() => {
     void desktop!.getConfig().then(setC);
     void desktop!.setConfig({}).then((r) => setFailed(r.failedKeys));
@@ -110,6 +113,18 @@ function DesktopSettings() {
         <Row title="Conferir o que ele vê" hint="O painel não aparece por cima do Minecraft em tela cheia exclusiva. Use janela maximizada ou sem borda."><button type="button" className="btn" onClick={() => void desktop!.preview().then((i) => { setImg(i); if (!i) toast('O sistema não deixou capturar a tela'); })}>Ver captura</button></Row>
         {img && <img className="preview" src={img} alt="Captura atual da tela" />}
       </div>
+      {isCobblemon && <div className="block">
+        <h2>Sábio</h2>
+        <Row title="Comentar o jogo" hint="Fala das batalhas, dos Pokémon que você encontra e do que captura. Lê a tela e o registro do Minecraft, só neste PC, sem internet e sem custo."><Switch label="Comentar o jogo" on={c.sage} onChange={(sage) => void up({ sage })} /></Row>
+        {c.sage && <>
+          <Row title="Quanto ele fala" hint={c.sageTalk === 'pouco' ? 'Só batalhas, capturas e raros.' : c.sageTalk === 'normal' ? 'Comenta encontros e vitórias, com uma curiosidade de vez em quando.' : 'Comenta quase tudo e faz mais piadas.'}><Seg label="Quanto ele fala" value={c.sageTalk} onChange={(sageTalk) => void up({ sageTalk })} options={[['pouco', 'Pouco'], ['normal', 'Normal'], ['muito', 'Muito']]} /></Row>
+          <Row title="Voz" hint="Desligada, sobra a legenda no painel."><Switch label="Voz" on={c.sageVoice} onChange={(sageVoice) => void up({ sageVoice })} />{c.sageVoice && <><select aria-label="Voz usada" value={c.sageVoiceName === ALEX || voices.some((v) => v.name === c.sageVoiceName) ? c.sageVoiceName : ''} onChange={(e) => void up({ sageVoiceName: e.target.value })}><option value="">Automática do Windows</option><option value={ALEX}>Alex (mais natural)</option>{voices.map((v) => <option key={v.name} value={v.name}>{v.name.replace(/^Microsoft /, '').replace(/ - .*/, '')}</option>)}</select><NumberField label="Volume" value={c.sageVolume} min={0} max={100} onChange={(sageVolume) => void up({ sageVolume })} /><button type="button" className="btn" onClick={() => speak('Análise concluída. Garchomp, tipo Dragão e Terrestre. Fraqueza crítica: Gelo.', c)}>Ouvir</button></>}</Row>
+          {c.sageVoice && c.sageVoiceName === ALEX && alex && alex.state !== 'ready' && <Row title="Baixar a voz Alex" hint={alex.state === 'error' ? 'O download falhou. Confira a internet e tente de novo.' : 'São 350 MB, uma vez só. Depois roda neste PC, sem internet e sem custo. Até lá, fala a voz do Windows.'}><button type="button" className="btn primary" disabled={alex.state === 'downloading'} onClick={() => desktop!.voiceInstall()}>{alex.state === 'downloading' ? `Baixando ${alex.pct || 0}%` : 'Baixar'}</button></Row>}
+          {c.sageVoice && c.sageVoiceName === ALEX && alex?.state === 'ready' && <p className="muted small">A voz Alex usa cerca de 525 MB de memória enquanto fala. Na primeira vez ela prepara as frases mais comuns, e as novas podem ter uma pausa curta.</p>}
+          {c.sageVoice && c.sageVoiceName !== ALEX && !voices.length && <p className="muted small">Não achei voz em português no Windows. Escolha a Alex ou use só a legenda.</p>}
+          <Row title="Relatório da sessão" hint="Capturas, vitórias e destaques desde que o Sábio foi ligado."><KeyField value={c.hotkeySage} onChange={(k) => void up({ hotkeySage: k })} /></Row>
+        </>}
+      </div>}
       <div className="block">
         <h2>Neste PC</h2>
         <Row title={`Versão ${version || ''}`} hint="Confere sozinho se há versão nova. Seu time e sua Box ficam guardados."><UpdateControl /></Row>

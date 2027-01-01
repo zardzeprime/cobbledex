@@ -38,10 +38,11 @@ O painel muda conforme a tela aberta no Cobblemon:
 - **PC ou resumo**: nível, forma, natureza, habilidade e golpes do Pokémon selecionado, se ele já está no seu time ou na Box, e o que trocar para chegar na build sugerida.
 - **Pokémon na mira**: nota competitiva de S a D (pelo que ele vira evoluindo), papel, quantas ameaças comuns ele vence, o que acrescenta ao seu time e o que conferir depois de capturar. IV, natureza e habilidade de um selvagem não são enviados pelo servidor ao seu PC, então nem um mod de cliente mostraria.
 - **Andando pelo mundo**: os 6 do time na lateral, com um botão para guardar todos.
+- **Sábio**: comenta em voz alta batalhas, encontros, capturas e lendários, com dicas calculadas, texto da Pokédex e piadas. Liga em Ajustes, sem IA, internet ou custo. `F4` conta o relatório da sessão.
 
 Os outros Pokémon da grade do PC não têm nome na tela, então é preciso selecionar cada um. Pacotes de textura que redesenham essas telas impedem o reconhecimento delas; a batalha continua funcionando pelo texto.
 
-- **Não é mod.** Só olha a imagem da tela, como um print. Não abre nem altera o Minecraft, e a imagem não sai do PC.
+- **Não é mod.** Só olha a imagem da tela, como um print, e, com o Sábio ligado, lê o registro do Minecraft (`latest.log`), ignorando a conversa dos jogadores. Não abre nem altera o Minecraft, e a imagem não sai do PC.
 - **Use o jogo em janela maximizada ou sem borda.** Em tela cheia exclusiva o painel não aparece por cima.
 - **Gasta pouco parado.** Sem o modo "Ler sozinho", ele só trabalha quando você aperta F9. O leitor sai da memória após 45 s, e fechar a janela deixa só o ícone perto do relógio.
 - **Outros jogos**: em emulador ou placa de captura, o F9 varre a tela toda atrás do nome e do nível. Não reconhece Pokémon com apelido.

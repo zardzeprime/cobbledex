@@ -1,0 +1,174 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { COMMON, Sage, emptyJournal, type Ally, type GameEvent, type Journal, type Moment } from '../brain/sage';
+import { potentialOf } from '../brain/potential';
+import { findCounters, memberFor, type Pick } from '../brain/team';
+import { toId, variantOf } from '../brain/builds';
+import type { Reading } from '../brain/reading';
+import { loadPokemonDetail } from '../data/dataStore';
+import { desktop, load, moveName, save, useApp, type DesktopConfig, type VoiceStatus } from '../lib';
+
+/** Vozes em português instaladas no Windows. A lista chega um pouco depois de abrir. */
+export function useVoices(): SpeechSynthesisVoice[] {
+  const [v, setV] = useState<SpeechSynthesisVoice[]>([]);
+  useEffect(() => {
+    const s = window.speechSynthesis;
+    if (!s) return;
+    const get = () => setV(s.getVoices().filter((x) => /^pt/i.test(x.lang)));
+    get();
+    s.addEventListener('voiceschanged', get);
+    return () => s.removeEventListener('voiceschanged', get);
+  }, []);
+  return v;
+}
+
+/** Nome guardado quando a pessoa escolhe a voz Alex. */
+export const ALEX = 'alex';
+export function useAlex(): VoiceStatus | null {
+  const [s, setS] = useState<VoiceStatus | null>(null);
+  useEffect(() => { void desktop?.voiceStatus().then(setS); return desktop?.onVoiceStatus(setS); }, []);
+  return s;
+}
+
+/* Toca as frases da voz Alex na ordem em que ficam prontas. */
+const audio = typeof Audio === 'undefined' ? null : new Audio();
+let turn = Math.floor(Math.random() * 1e9), parts: string[] = [], playing = false, open = false, plan: { text: string; c: Pick2 } | null = null;
+function play() {
+  const url = parts.shift();
+  if (!audio || !url) { playing = false; return; }
+  playing = true;
+  audio.src = url;
+  audio.play().catch(() => { playing = false; });
+}
+if (audio) { audio.onended = play; audio.onerror = play; }
+desktop?.onVoice?.((p) => {
+  if (p.id !== turn) return;
+  if (p.end || p.fail) open = false;
+  // sem a voz Alex por qualquer motivo, a do Windows assume
+  if (p.fail && plan) { windowsVoice(plan.text, plan.c, true); return; }
+  if (p.url) { parts.push(p.url); if (!playing) play(); }
+});
+export function hush() {
+  turn++;
+  parts = [];
+  open = playing = false;
+  audio?.pause();
+  if (plan) desktop?.voiceQuiet();
+  plan = null;
+  window.speechSynthesis?.cancel();
+}
+
+/** Fala em voz alta. Uma fala nova e importante corta a anterior; as outras esperam a vez. */
+export function speak(text: string, c: Pick2, now = true) {
+  if (!c.sageVoice) return;
+  if (c.sageVoiceName !== ALEX || !desktop || !audio) { if (now && plan) hush(); windowsVoice(text, c, now); return; }
+  if (!now && (playing || open)) return;
+  hush();
+  plan = { text, c };
+  open = true;
+  audio.volume = c.sageVolume / 100;
+  desktop.voiceSay(turn, text);
+}
+function windowsVoice(text: string, c: Pick2, now: boolean) {
+  const s = window.speechSynthesis;
+  if (!s || !c.sageVoice) return;
+  const voices = s.getVoices().filter((x) => /^pt/i.test(x.lang));
+  const voice = voices.find((x) => x.name === c.sageVoiceName) || voices.find((x) => /daniel/i.test(x.name)) || voices[0];
+  if (!voice) return; // sem voz em português, fica só a legenda
+  if (now) s.cancel(); else if (s.pending) return; // não acumula fila
+  const u = new SpeechSynthesisUtterance(text);
+  u.voice = voice;
+  u.lang = voice.lang;
+  u.volume = c.sageVolume / 100;
+  u.rate = 1.1;
+  u.pitch = 0.9;
+  s.speak(u);
+}
+type Pick2 = { sageVoice: boolean; sageVoiceName: string; sageVolume: number };
+
+/** O Sábio, dentro do painel. Devolve a legenda da última fala. */
+export function useSage(reading: Reading | null, cfg: DesktopConfig | null): string {
+  const app = useApp();
+  const sage = useMemo(() => new Sage(), []);
+  const [text, setText] = useState('');
+  const now = useRef({ app, cfg });
+  now.current = { app, cfg };
+  const byName = useMemo(() => new Map(app.dex.map((p) => [toId(p.name), p])), [app.dex]);
+  const on = !!cfg?.sage;
+
+  const tell = useCallback((m: Moment) => {
+    const c = now.current.cfg;
+    if (!c?.sage) return;
+    const line = sage.say(m, c.sageTalk);
+    if (!line) return;
+    setText(line);
+    speak(line, c, m.t !== 'idle' && m.t !== 'defeat' && m.t !== 'stored');
+  }, [sage]);
+
+  useEffect(() => {
+    if (on) tell({ t: 'hello' });
+    else { hush(); setText(''); }
+  }, [on, tell]);
+  const alex = useAlex()?.state === 'ready' && on && !!cfg?.sageVoice && cfg.sageVoiceName === ALEX;
+  useEffect(() => { if (alex) desktop?.voiceWarm(COMMON); }, [alex]);
+
+  // o que aparece na tela
+  useEffect(() => {
+    const m = reading && (reading.kind === 'battle' ? reading.mons.find((x) => x.side === 'foe') : reading.kind === 'wild' ? reading.mons[0] : undefined);
+    if (!on || !reading || !m) return;
+    const { app: a } = now.current, p = a.byId.get(m.id);
+    if (!p) return;
+    const key = `${m.id}:${m.level || ''}`, battle = reading.kind === 'battle';
+    if (!(battle ? sage.newFoe(key) : sage.newWild(key))) return;
+    void (async () => {
+      const detail = await loadPokemonDetail(m.id);
+      if (!detail) return;
+      const v = variantOf(detail, m.form), name = m.sure && m.form !== 'base' ? `${m.name} ${v.label}` : m.name;
+      if (battle) {
+        const team: Pick[] = a.team.slots.filter((s) => !!s).map((s) => ({ pokemonId: s!.pokemonId, form: s!.variantKey }));
+        const pool = team.length ? team : a.box.slice(-30).map((b) => ({ pokemonId: b.pokemonId, form: b.form }));
+        let ally: Ally | undefined;
+        if (pool.length) {
+          const foe = await memberFor({ pokemonId: m.id, form: m.form }, a.db, m.level || 50);
+          const c = foe && (await findCounters(foe.fighter, pool, a.db, { limit: 1, level: m.level || 50, levelCap: a.levelCap }))[0];
+          if (c) ally = { name: c.name, move: c.move && moveName(a.db, c.move, a.settings.lang), min: c.min, faster: c.faster };
+        }
+        tell({ t: 'battle', p, name, types: v.types, level: m.level, ally, from: team.length ? 'team' : 'box' });
+        return;
+      }
+      const pot = await potentialOf(detail, m.form, a.dex, a.db, a.levelCap);
+      tell({
+        t: 'wild', p, name, level: m.level, grade: pot?.grade, becomes: pot && pot.final.id !== m.id ? pot.final.name : undefined,
+        owned: a.box.some((b) => b.pokemonId === m.id), caught: load<Journal>('sage', emptyJournal()).by?.[m.id] || 0
+      });
+    })().catch((e) => console.error(e));
+  }, [reading, on, sage, tell]);
+
+  // o que o registro do jogo conta
+  useEffect(() => desktop?.onGame?.((e: GameEvent) => {
+    if (!now.current.cfg?.sage) return;
+    const { app: a } = now.current;
+    const p = 'name' in e && e.name ? byName.get(toId(e.name)) : undefined;
+    const j: Journal = { ...emptyJournal(new Date().toISOString().slice(0, 10)), ...load<Partial<Journal>>('sage', {}) };
+    const count = sage.note(e, j, p);
+    if (e.type === 'capture' || e.type === 'defeat') { save('sage', j); sage.battleOver(); }
+    void (async () => {
+      if (e.type === 'capture') tell({ t: 'capture', p, detail: p && (await loadPokemonDetail(p.id)), combo: e.combo || 0, count, total: j.total });
+      else if (e.type === 'stored') tell({ t: 'stored', name: e.name });
+      else if (e.type === 'defeat') tell({ t: 'defeat', streak: sage.streak });
+      else if (e.type === 'evolve') tell({ t: 'evolve' });
+      else if (e.type === 'alert') tell({ t: 'alert', kind: e.kind, name: e.name, p, mine: e.mine });
+      else if (e.type === 'playing') { const q = a.dex[Math.floor(Math.random() * a.dex.length)]; tell({ t: 'idle', p: q, detail: await loadPokemonDetail(q.id) }); }
+    })().catch((x) => console.error(x));
+  }), [byName, sage, tell]);
+
+  // relatório pelo atalho
+  useEffect(() => desktop?.onCommand((c) => {
+    const cf = now.current.cfg;
+    if (c !== 'report' || !cf?.sage) return;
+    const line = sage.report({ ...emptyJournal(), ...load<Partial<Journal>>('sage', {}) });
+    setText(line);
+    speak(line, cf);
+  }), [sage]);
+
+  return text;
+}

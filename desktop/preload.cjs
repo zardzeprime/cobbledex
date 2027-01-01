@@ -15,6 +15,14 @@ contextBridge.exposeInMainWorld('cobble', {
     return on('scan', cb);
   },
   onCommand: (cb) => on('command', cb),
+  onGame: (cb) => on('game', cb),
+  voiceStatus: () => ipcRenderer.invoke('voice-status'),
+  onVoiceStatus: (cb) => on('voice-status', cb),
+  voiceInstall: () => ipcRenderer.send('voice-install'),
+  voiceSay: (id, text) => ipcRenderer.send('voice-say', id, text),
+  voiceQuiet: () => ipcRenderer.send('voice-quiet'),
+  voiceWarm: (list) => ipcRenderer.send('voice-warm', list),
+  onVoice: (cb) => on('voice', cb),
   onStatus: (cb) => {
     void ipcRenderer.invoke('field-on').then((f) => f && cb('campo')); // painel aberto pela própria Pokédex de campo
     return on('status', cb);

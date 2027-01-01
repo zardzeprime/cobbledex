@@ -18,6 +18,7 @@
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",
     "electron-updater": "^6.8.11",
+    "sherpa-onnx-node": "1.13.8",
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
@@ -57,6 +58,7 @@
       "!node_modules/tesseract.js-core/*-lstm.*"
     ],
     "asarUnpack": [
+      "node_modules/sherpa-onnx*/**",
       "node_modules/tesseract.js/**",
       "node_modules/tesseract.js-core/**",
       "node_modules/@tesseract.js-data/**",
