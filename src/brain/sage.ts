@@ -19,7 +19,7 @@ export interface Ally { name: string; move: string; min: number; faster: boolean
 export type Moment =
   | { t: 'hello' }
   | { t: 'battle'; p: DexIndexItem; name: string; types: PokemonType[]; level: number | null; ally?: Ally; from?: 'team' | 'box' | 'dex' }
-  | { t: 'wild'; p: DexIndexItem; name: string; level: number | null; grade?: Grade; becomes?: string; owned: boolean; caught: number }
+  | { t: 'wild'; p: DexIndexItem; name: string; types?: PokemonType[]; level: number | null; grade?: Grade; becomes?: string; owned: boolean; caught: number }
   | { t: 'capture'; p?: DexIndexItem; detail?: PokemonDetail | null; grade?: Grade; combo: number; count: number; total: number }
   | { t: 'stored'; name: string }
   | { t: 'defeat'; streak: number }
@@ -143,11 +143,11 @@ export class Sage {
     this.recent = [...this.recent, x].slice(-40);
     return x;
   }
-  private joke(p: DexIndexItem | undefined, chance: number): string {
+  private joke(p: DexIndexItem | undefined, chance: number, types = p?.types): string {
     if (!p || this.rng() >= chance) return '';
     const own = (JOKES[p.id] || []).filter((x) => !this.recent.includes(x));
     if (own.length) return this.pick(own);
-    const any = p.types.flatMap((t) => TYPE_JOKES[t] || []).filter((x) => !this.recent.includes(x));
+    const any = (types || []).flatMap((t) => TYPE_JOKES[t] || []).filter((x) => !this.recent.includes(x));
     return any.length ? this.pick(any) : '';
   }
 
@@ -191,12 +191,12 @@ export class Sage {
         const weak = best.length ? `${d.quadWeak.length ? 'Fraqueza crítica' : 'Fraquezas'}: ${and(best.slice(0, 3).map(pt))}.` : '';
         const no = d.immune.length ? `Imune a ${and(d.immune.map(pt))}.` : '';
         const a = m.ally, use = a && m.from !== 'dex' ? `Recomendo ${a.name}${a.move ? `, de preferência com ${a.move}` : ''}.${a.move && a.min >= 100 ? ' Um golpe deve bastar.' : ''}` : '';
-        return join(open, who, feature(m.p), weak, no, use, this.joke(m.p, fun));
+        return join(open, who, feature(m.p), weak, no, use, this.joke(m.p, fun, m.types));
       }
       case 'wild': {
         const who = `${m.name}${m.level ? `, nível ${m.level}` : ''}.`;
         const had = m.caught > 2 ? `Você já capturou ${m.caught}. Percebo um padrão.` : m.owned || m.caught ? 'Você já tem um.' : 'Ainda não está na sua Box.';
-        return join(this.pick(OPEN.wild), who, feature(m.p), m.grade && this.pick(GRADE[m.grade]), m.becomes && `Evolui até ${m.becomes}.`, had, this.joke(m.p, fun * 0.8));
+        return join(this.pick(OPEN.wild), who, feature(m.p), m.grade && this.pick(GRADE[m.grade]), m.becomes && `Evolui até ${m.becomes}.`, had, this.joke(m.p, fun * 0.8, m.types));
       }
       case 'capture': {
         if (!m.p) return this.pick(['Captura confirmada.', 'Captura confirmada. Bom trabalho.']);

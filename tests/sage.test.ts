@@ -65,6 +65,10 @@ describe('falas', () => {
     expect(s).toContain('Imune a Elétrico.');
     expect(s).toContain('Recomendo Mamoswine, de preferência com Icicle Crash');
   });
+  it('a piada acompanha o tipo da forma', () => {
+    const s = new Sage(first).say({ t: 'battle', p: mon(38), name: 'Ninetales Alola', types: ['ice', 'fairy'], level: 60 })!;
+    expect(s).toContain('Leve um casaco.');
+  });
   it('não repete o mesmo adversário a cada leitura', () => {
     let t = 0;
     const s = new Sage(first, () => t);

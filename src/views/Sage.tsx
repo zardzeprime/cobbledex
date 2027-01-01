@@ -137,7 +137,7 @@ export function useSage(reading: Reading | null, cfg: DesktopConfig | null): str
       }
       const pot = await potentialOf(detail, m.form, a.dex, a.db, a.levelCap);
       tell({
-        t: 'wild', p, name, level: m.level, grade: pot?.grade, becomes: pot && pot.final.id !== m.id ? pot.final.name : undefined,
+        t: 'wild', p, name, types: v.types, level: m.level, grade: pot?.grade, becomes: pot && pot.final.id !== m.id ? pot.final.name : undefined,
         owned: a.box.some((b) => b.pokemonId === m.id), caught: load<Journal>('sage', emptyJournal()).by?.[m.id] || 0
       });
     })().catch((e) => console.error(e));
