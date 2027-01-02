@@ -4,8 +4,8 @@ import { FORMATS, checkTeam, formatIn, ruleFor, type FormatKey, type Rule } from
 import { buildTeam, threatPanel, type TeamPlan } from '../src/brain/team';
 import { buildCarryTeam } from '../src/brain/plan';
 import { respond, type Ctx } from '../src/brain/assistant';
-import type { BrainDb } from '../src/brain/builds';
-import { loadAbilitiesDb, loadDexIndex, loadMovesDb, loadSetsDb } from '../src/data/dataStore';
+import { reachable, setNoTm, variantOf, type BrainDb } from '../src/brain/builds';
+import { loadAbilitiesDb, loadDexIndex, loadMovesDb, loadPokemonDetail, loadSetsDb } from '../src/data/dataStore';
 import type { DexIndexItem } from '../src/types/pokemon';
 
 let dex: DexIndexItem[], db: BrainDb;
@@ -49,6 +49,22 @@ describe('montar', () => {
     expect(legal(w, ou)).toEqual([]);
     expect(w.members.every((m) => m.fighter.types.includes('water'))).toBe(true);
   }, 40000);
+});
+
+describe('golpe sem TM no servidor', () => {
+  it('Spikes só em quem aprende por nível', async () => {
+    const get = async (id: number) => { const p = (await loadPokemonDetail(id))!; return reachable(variantOf(p), 100); };
+    expect((await get(445)).has('spikes')).toBe(true);
+    setNoTm(['spikes', 'toxicspikes']);
+    try {
+      expect((await get(445)).has('spikes')).toBe(false);
+      expect((await get(445)).has('stealthrock')).toBe(true);
+      expect((await get(227)).has('spikes')).toBe(true);
+      const r = await ruleFor('ubers'), p = await buildTeam(r.pool(dex, { limit: 45 }), [], dex, db, { rule: r });
+      expect(legal(p, r)).toEqual([]);
+      for (const m of p.members) { const d = (await loadPokemonDetail(m.pick.pokemonId))!, can = reachable(variantOf(d, m.pick.form)); expect(m.build.moves.filter((x) => /spikes$/.test(x) && !can.has(x))).toEqual([]); expect(m.build.moves).toHaveLength(4); }
+    } finally { setNoTm([]); }
+  }, 30000);
 });
 
 describe('avisar', () => {

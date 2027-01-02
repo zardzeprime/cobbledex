@@ -2,7 +2,7 @@ import type { Rule } from './formats';
 import { game, itemExists } from '../data/game';
 import { loadPokemonDetail } from '../data/dataStore';
 import type { ActiveVariant, DexIndexItem, PokemonDetail, PokemonType } from '../types/pokemon';
-import { BAD, STAT_LABELS, TIER_SCORE, bestAbility, getBuilds, learnset, tierOf, variantOf, type BrainDb, type Build, type Six } from './builds';
+import { BAD, STAT_LABELS, TIER_SCORE, bestAbility, getBuilds, reachable, tierOf, variantOf, type BrainDb, type Build, type Six } from './builds';
 import { hitsOf, makeFighter, speedOf, type FieldOpts, type Fighter, type Hit } from './battle';
 import { ENV_ABILITY, ENV_MOVE, ENV_NAME, USE_ABILITY, USE_MOVE, type Env } from './synergy';
 import { buildTeam, threatPanel, type Pick, type TeamPlan } from './team';
@@ -313,7 +313,7 @@ export async function buildCarryTeam(
     const own = variantOf(p, pick.form), v = rule ? rule.only(own) : own;
     if (!v) continue;
     if (opts.mono && !v.types.includes(opts.mono)) continue;
-    const learn = new Set([...learnset(v, opts.levelCap).keys()].filter((m) => db.moves[m]));
+    const learn = new Set([...reachable(v, opts.levelCap).keys()].filter((m) => db.moves[m]));
     const env = new Map<Env, string>();
     for (const m of learn) if (ENV_MOVE[m] && !env.has(ENV_MOVE[m])) env.set(ENV_MOVE[m], m);
     for (const a of v.abilities) if (ENV_ABILITY[a.id]) env.set(ENV_ABILITY[a.id], a.id);

@@ -131,6 +131,16 @@ export function learnset(variant: ActiveVariant, levelCap = 100): Map<string, st
   return out;
 }
 
+/** Golpes cuja TM não se acha no servidor: só valem para quem aprende por nível ou evolução. */
+let noTm = new Set<string>();
+export const setNoTm = (ids: string[]) => { noTm = new Set(ids); };
+/** O que dá para sugerir de verdade: o learnset sem os golpes que dependem de TM que ninguém acha. */
+export function reachable(v: ActiveVariant, levelCap = 100): Map<string, string> {
+  const out = learnset(v, levelCap);
+  for (const id of noTm) if (out.has(id) && !v.moves.levelUp.some(([l, m]) => m === id && l <= levelCap) && !v.moves.evolution.includes(id)) out.delete(id);
+  return out;
+}
+
 const ABILITY_BONUS: Record<string, number> = {
   hugepower: 5, purepower: 5, speedboost: 4, protean: 3, libero: 3, magicguard: 3, regenerator: 3, multiscale: 3, intimidate: 2.5, unaware: 2, drought: 3,
   drizzle: 3, sandstream: 2, snowwarning: 2, technician: 2, adaptability: 2, toughclaws: 2, magicbounce: 3, levitate: 1.5, prankster: 2, sheerforce: 2,
@@ -362,7 +372,7 @@ function planText(mvs: string[], style: Style, item: string, db: BrainDb): strin
 export function getBuilds(p: PokemonDetail, v: ActiveVariant, db: BrainDb, opts: { levelCap?: number; /** formato de liga: só o que ele permite */ rule?: Rule } = {}): Build[] {
   const { rule } = opts;
   if (rule) { const r = rule.only(v); if (!r) return []; v = r; }
-  const learn = learnset(v, opts.levelCap);
+  const learn = reachable(v, opts.levelCap);
   const baseSlug = toId(p.slug);
   const key = toId(v.showdownSlug);
   const cosmetic = v.key !== 'base' && v.category !== 'mega' && v.category !== 'regional' && v.stats.join() === p.stats.join() && v.types.join() === p.types.join();

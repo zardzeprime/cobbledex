@@ -30,6 +30,7 @@ export default function SettingsView() {
       </div>
       <div className="block">
         <h2>Regras do servidor</h2>
+        {isCobblemon && <Row title="TM de Spikes e Toxic Spikes" hint="Desligado, o app só sugere esses golpes em quem aprende sem TM, como Skarmory. Ligue se achar a TM no servidor."><Switch label="TM de Spikes e Toxic Spikes" on={settings.spikesTm} onChange={(spikesTm) => setSettings({ spikesTm })} /></Row>}
         <Row title="Limite de nível" hint="Builds e times só usam golpes liberados até esse nível."><Switch label="Limite de nível" on={settings.capOn} onChange={(capOn) => setSettings({ capOn })} />{settings.capOn && <NumberField label="Nível" value={settings.cap} min={5} max={100} onChange={(cap) => setSettings({ cap })} />}</Row>
         <Row title="Gerações na Pokédex"><div className="row wrap">{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => <button key={g} type="button" className="chip" aria-pressed={settings.gens.includes(g)} onClick={() => { const n = settings.gens.includes(g) ? settings.gens.filter((x) => x !== g) : [...settings.gens, g].sort(); if (n.length) setSettings({ gens: n }); }}>{g}ª</button>)}</div></Row>
       </div>

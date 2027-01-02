@@ -5,7 +5,7 @@ import type { DexIndexItem, PokemonDetail, PokemonType } from '../types/pokemon'
 import { duel, type Fighter, type Matchup } from './battle';
 import { FORMATS, formatIn, ruleFor, type FormatKey } from './formats';
 import { bestIdea, bestSlot, opine, type Opinion } from './debate';
-import { evText, getBuilds, learnset, toId, variantOf, type BrainDb, type Build } from './builds';
+import { evText, getBuilds, learnset, reachable, toId, variantOf, type BrainDb, type Build } from './builds';
 import { isCobblemon } from '../data/game';
 import { analyzePlan, buildCarryTeam, type GamePlan } from './plan';
 import { threatPanel, buildTeam, dexPool, findCounters, findPartners, memberFor, monoPool, prefilterVs, type Counter, type Partner, type Pick, type TeamPlan } from './team';
@@ -186,7 +186,7 @@ export async function respond(text: string, ctx: Ctx, onProgress?: (s: string) =
       const pre: Block[] = owner ? [] : [{ t: 'text', text: `${f.name} não está no seu time, então comparei com a build que eu sugiro.` }];
       const show = (now: Fighter, op: Opinion): Block => ({ t: 'debate', id: f.id, slug: f.slug, name: f.name, out: f.moves.filter((m) => !now.moves.includes(m)), into: now.moves.filter((m) => !f.moves.includes(m)), op });
       if (!into.length && !out.length) {
-        const idea = bestIdea(f, [...learns.keys()], others, foes, db);
+        const idea = bestIdea(f, [...reachable(v, ctx.levelCap).keys()], others, foes, db);
         if (!idea) return end([{ t: 'text', text: `Não achei outro golpe útil para ${f.name}.` }], [`Build do ${f.name}`]);
         return end([...pre, { t: 'text', text: idea.op.tone === 'good' ? 'Testei os outros golpes que ele aprende. A melhor mudança seria esta:' : 'Testei os outros golpes que ele aprende e nenhum melhora de verdade. O que chega mais perto:' }, show(idea.now, idea.op)], [`Quem combina com ${f.name}?`]);
       }

@@ -19,8 +19,9 @@ export interface Settings {
   gens: number[];
   capOn: boolean;
   cap: number;
+  /** achou no servidor a TM de Spikes e Toxic Spikes? */ spikesTm: boolean;
 }
-export const DEFAULT_SETTINGS: Settings = { game: 'cobblemon', theme: 'dark', lang: 'en', sprite: 'cobblemon', gens: [1, 2, 3, 4, 5, 6, 7, 8, 9], capOn: false, cap: 50 };
+export const DEFAULT_SETTINGS: Settings = { game: 'cobblemon', theme: 'dark', lang: 'en', sprite: 'cobblemon', gens: [1, 2, 3, 4, 5, 6, 7, 8, 9], capOn: false, cap: 50, spikesTm: false };
 
 // Box, times e calculadora são separados por jogo; o Cobblemon mantém as chaves antigas.
 const PER_GAME = /^(box|teams:v3|activeTeam|calc:.*)$/;

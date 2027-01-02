@@ -4,7 +4,7 @@ import { Bot, Calculator, Gem, LayoutGrid, Search, Settings as Cog, Users } from
 import { loadAbilitiesDb, loadDexIndex, loadDropsDb, loadMovesDb, loadPokemonDetail, loadSetsDb } from './data/dataStore';
 import { setTermLang } from './data/typesChart';
 import { resolveHeldItem } from './data/itemsCatalog';
-import { getBuilds, variantOf, type BrainDb, type Build } from './brain/builds';
+import { getBuilds, setNoTm, variantOf, type BrainDb, type Build } from './brain/builds';
 import type { DropItem } from './brain/assistant';
 import type { Fighter } from './brain/battle';
 import {
@@ -56,6 +56,7 @@ export default function App() {
   const [lastScan, setLastScan] = useState<ScanResult | null>(null);
   const [palette, setPalette] = useState(false);
   const team = teams.find((t) => t.id === activeId) || teams[0];
+  setNoTm(isCobblemon && !settings.spikesTm ? ['spikes', 'toxicspikes'] : []);
   const levelCap = settings.capOn ? settings.cap : undefined;
   const overlay = route.view === 'overlay';
   const boxRef = useRef(box);
