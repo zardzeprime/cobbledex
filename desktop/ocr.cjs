@@ -338,6 +338,13 @@ async function readLines(img, scene, items) {
   return out;
 }
 
+/** Nome de cada golpe do menu da batalha. */
+async function readMoves(img, tiles) {
+  // o quadro do tipo Normal é quase branco: só a letra, que é branca pura, passa do corte
+  const lines = await readLines(img, { g: tiles[0].g, x: 0, y: 0 }, tiles.map((t, i) => [i, t.x / t.g + 16, t.y / t.g + 2, 76, 9, 222]));
+  return tiles.map((t, i) => ({ text: lines.find((l) => l.field === i)?.text || '', type: t.type, out: t.out }));
+}
+
 /** PC ou resumo: um Pokémon só, com tudo que a tela mostra dele. */
 async function readPanel(img, scene) {
   const pc = scene.kind === 'pc', { g, x, y } = scene;
@@ -430,13 +437,14 @@ const hasBattle = (words) => words.some((w) => /^[nl][vyu]/i.test(w.text));
  */
 function read(img, opts) { return readAll(img, opts).then((r) => r.words); }
 /** Como `read`, mas diz também em que tela o jogo está e o que há nela. */
-function readAll(img, { auto = false, generic = false, aim = false, bars } = {}) {
+function readAll(img, { auto = false, generic = false, aim = false, bars, tiles } = {}) {
   const job = queue.then(async () => {
     clearTimeout(idle);
     const scale = Math.max(1, Math.min(3, 2160 / img.height));
     let late;
     const limit = new Promise((_, no) => { late = setTimeout(() => no(new Error('ocr demorou demais')), 25_000); });
     const work = async () => {
+      if (tiles) return { words: [], scene: null, moves: await readMoves(img, tiles) };
       if (generic) {
         const k = Math.max(1, Math.min(2, 1440 / img.height));
         const w = await readRegion(img, FULL, k, 0, true);
@@ -453,7 +461,9 @@ function readAll(img, { auto = false, generic = false, aim = false, bars } = {})
         const words = (await near(on.foe, FOE, 0)).concat(on.ally ? await near(on.ally, ALLY, 1000) : []);
         const see = (b) => { if (!b) return [null, null]; const q = plates.faceBox(b); return [colors(img, q.x, q.y, q.size, 'under'), face(img, q)]; };
         const [foe, foeFace] = see(on.foe), [ally, allyFace] = see(on.ally);
-        return { words, scene: { kind: 'battle', foe, ally, foeFace, allyFace, hp: { foe: on.foe.hp, mine: on.ally?.hp ?? null } } };
+        // no automático os nomes saem primeiro e os golpes vêm logo depois
+        const open = auto ? null : plates.findMoves(img, on);
+        return { words, scene: { kind: 'battle', foe, ally, foeFace, allyFace, hp: { foe: on.foe.hp, mine: on.ally?.hp ?? null }, ...(open && { moves: await readMoves(img, open) }) } };
       }
       const panel = findScene(img);
       if (panel) return { words: [], scene: await readPanel(img, panel) };

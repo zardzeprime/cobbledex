@@ -289,3 +289,5 @@ table { border-collapse: collapse; width: 100%; font-size: 14px; } th { text-ali
 .update-body { display: grid; gap: 14px; } .update-body progress { width: 100%; height: 8px; accent-color: var(--accent); }
 
 .debate { display: grid; gap: 12px; margin: 14px 0; padding: 14px 16px; border-radius: 12px; background: var(--raised); } .op { display: grid; gap: 6px; } .op ul, .op-help ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; } .op li { display: grid; grid-template-columns: 15px 1fr; gap: 8px; align-items: start; } .op li svg { margin-top: 4px; } .op-t { font-size: 17px; } .op-t.good { color: var(--good); } .op-t.bad { color: var(--bad); } .op-t.even { color: var(--warn); } .op-tip { margin: 4px 0 0; } .op-help { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent); }
+
+.mymoves { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; } .mymoves li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 6px; border-radius: 8px; } .mymoves li.best { background: color-mix(in srgb, var(--good) 18%, transparent); font-weight: 600; }

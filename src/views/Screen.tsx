@@ -7,12 +7,14 @@ import { slotFrom } from '../App';
 import { PotentialCard } from './Potential';
 import type { PokemonDetail } from '../types/pokemon';
 import { findCounters, memberFor, prefilterVs, type Counter, type Pick } from '../brain/team';
-import type { Fighter } from '../brain/battle';
+import { duel, type Fighter } from '../brain/battle';
+import { adviseMove, type MoveAdvice } from '../brain/advice';
+import { fieldFighter } from './fighter';
 import { computeDefenseMatchups } from '../data/typesChart';
 import { isCobblemon } from '../data/game';
 import { load, save, useApp, type ScanResult } from '../lib';
 import { emptyKnown, type Known } from '../brain/known';
-import { Sprite, TypeChip } from '../ui';
+import { MoveTag, Sprite, TypeChip } from '../ui';
 import { BALLS, catchChance } from './Catch';
 import { CounterList } from './Blocks';
 
@@ -41,7 +43,8 @@ export function useReading(scan: ScanResult | null) {
         const had = m.side === 'mine' && !m.sure && mineRef.current.find((x) => x.id === m.id && m.forms.some((f) => f.id === x.form));
         if (had) Object.assign(m, { form: had.form, sure: true, why: 'pela sua Box' });
       }
-      setR(out);
+      // a mesma luta relida (menu de golpes) mantém a forma que a pessoa corrigiu
+      setR((was) => { for (const m of out.mons) { const old = was?.kind === out.kind && !m.sure && was.mons.find((x) => x.id === m.id && x.side === m.side && x.sure); if (old) Object.assign(m, { form: old.form, sure: true, why: old.why }); } return out; });
       setAt(Math.max(0, out.mons.findIndex((m) => m.side === 'foe')));
     })();
     return () => { on = false; };
@@ -84,7 +87,7 @@ export function useAdvice(id: number | undefined, level: number | null, form = '
   return id ? a : null;
 }
 
-export function FoePanel({ s, compact, mine }: { s: Pick2; compact?: boolean; mine?: { id: number; form: string } }) {
+export function FoePanel({ s, compact, mine }: { s: Pick2; compact?: boolean; mine?: { id: number; form: string; usable?: string[] } }) {
   const { byId } = useApp();
   const p = byId.get(s.id);
   const adv = useAdvice(s.id, s.level, s.form, mine);
@@ -97,7 +100,8 @@ export function FoePanel({ s, compact, mine }: { s: Pick2; compact?: boolean; mi
       <div className="foe-h"><Sprite id={p.id} slug={v ? variantOf(v, s.form).showdownSlug : undefined} size={compact ? 52 : 72} mode="art" /><div><b>{p.name}</b>{s.level && <small>Nv. {s.level}</small>}<span className="types">{types.map((t) => <TypeChip key={t} type={t} small />)}</span></div></div>
       <div className="foe-w"><small>Bata com</small><span className="types">{m.quadWeak.map((t) => <TypeChip key={t} type={t} small mult="4×" />)}{m.weak.slice(0, compact ? 5 : 9).map((t) => <TypeChip key={t} type={t} small />)}</span></div>
       {m.immune.length > 0 && <div className="foe-w"><small>Não faz efeito</small><span className="types">{m.immune.map((t) => <TypeChip key={t} type={t} small />)}</span></div>}
-      {adv ? <><small className="foe-t">{adv.from === 'field' ? 'Quem você tem em campo' : adv.from === 'team' ? 'Do seu time' : adv.from === 'box' ? 'Da sua Box' : 'Boas respostas'}</small><CounterList list={adv.list} compact={compact} /></> : <small className="muted">Calculando…</small>}
+      {/* com os golpes de verdade já listados, o palpite sobre quem está em campo só confundiria */}
+      {adv?.from === 'field' && mine?.usable?.length ? null : adv ? <><small className="foe-t">{adv.from === 'field' ? 'Quem você tem em campo' : adv.from === 'team' ? 'Do seu time' : adv.from === 'box' ? 'Da sua Box' : 'Boas respostas'}</small><CounterList list={adv.list} compact={compact} /></> : <small className="muted">Calculando…</small>}
     </div>
   );
 }
@@ -107,6 +111,27 @@ function useDetail(id: number): PokemonDetail | null {
   const [p, setP] = useState<PokemonDetail | null>(null);
   useEffect(() => { let on = true; setP(null); void loadPokemonDetail(id).then((d) => on && setP(d)); return () => { on = false; }; }, [id]);
   return p;
+}
+
+/** Os golpes que estão no menu da batalha, do melhor para o pior contra quem está na frente. */
+function MyMoves({ foe, me, hp }: { foe: ReadMon; me: ReadMon; hp?: number | null }) {
+  const { db, team } = useApp();
+  const [a, setA] = useState<MoveAdvice | null>(null), moves = me.usable!.join();
+  useEffect(() => {
+    let on = true;
+    void (async () => {
+      const level = foe.level || 50, [f, m] = await Promise.all([memberFor({ pokemonId: foe.id, form: foe.form }, db, level), fieldFighter(me, moves.split(','), team.slots, db, level)]);
+      if (on && f && m) setA(adviseMove(m, f.fighter, m.moves, db, { hpPct: hp ? Math.round(hp * 100) : undefined, faster: duel(m, f.fighter, db).faster }));
+    })();
+    return () => { on = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [foe.id, foe.form, foe.level, me.id, me.form, me.level, moves, hp, db, team]);
+  if (!a) return null;
+  const rows = [...a.rows].sort((x, y) => Number(y === a.best) - Number(x === a.best) || (y.max || 0) - (x.max || 0));
+  return (
+    <div className="foe-w"><small>Seus golpes agora</small>
+      <ul className="mymoves">{rows.map((r) => <li key={r.move} className={r === a.best && !a.weak ? 'best' : ''}><MoveTag id={r.move} /><small className={r.none ? 'bad' : ''}>{r.status ? 'status' : r.none ? 'não faz efeito' : r.ko || 'dano variável'}</small></li>)}</ul></div>
+  );
 }
 
 /** Nome da forma, com botões para corrigir. Pergunta quando a tela não deixa certeza. */
@@ -194,7 +219,7 @@ export function ReadingPanel({ state, say, saveKey, nextKey }: { state: ReturnTy
       <small className="muted">{TITLE[r.kind]}</small>
       {many && <div className="row wrap">{r.mons.map((m, i) => <button key={i} type="button" className="chip" aria-pressed={i === at} onClick={() => setAt(i)}>{m.name}{m.side === 'mine' && r.kind !== 'box' && owned(m).team ? ' ✓' : ''}</button>)}</div>}
       <FormPicker m={mon} onPick={setForm} />
-      {mon.side === 'wild' ? <WildPanel m={mon} /> : mon.side === 'foe' ? <FoePanel s={mon} compact mine={r.kind === 'battle' ? mine[0] : undefined} /> : <MinePanel m={mon} say={say} />}
+      {mon.side === 'wild' ? <WildPanel m={mon} /> : mon.side === 'foe' ? <>{mine[0]?.usable?.length ? <MyMoves foe={mon} me={mine[0]} hp={r.hp?.foe} /> : null}<FoePanel s={mon} compact mine={r.kind === 'battle' ? mine[0] : undefined} /></> : <MinePanel m={mon} say={say} />}
       {r.kind === 'party' && mine.length > 1 && <button type="button" className="btn small" onClick={() => say(save(mine))}>Guardar os {mine.length} na Box</button>}
       {saveKey && nextKey && (mine.length > 0 || r.kind === 'wild' || many || mon.forms.length > 1) && <small className="muted">{[mine.length > 0 && `${saveKey} guarda na Box`, r.kind === 'wild' && `${saveKey} favorita`, (many || mon.forms.length > 1) && `${nextKey} troca`].filter(Boolean).join(', ')}</small>}
     </>

@@ -13,7 +13,7 @@ import { matchName, type NameIndex, type OcrWord, type Spotted } from './screen'
 
 /** O que desktop/ocr.cjs devolve sobre a tela. */
 export type RawScene =
-  | { kind: 'battle'; foe: number[] | null; ally: number[] | null; foeFace?: string | null; allyFace?: string | null; /** vida de 0 a 1, lida da barra */ hp?: { foe: number | null; mine: number | null } }
+  | { kind: 'battle'; foe: number[] | null; ally: number[] | null; foeFace?: string | null; allyFace?: string | null; /** vida de 0 a 1, lida da barra */ hp?: { foe: number | null; mine: number | null }; /** menu de golpes aberto; `out`: sem PP */ moves?: { text: string; type: PokemonType; out: boolean }[] }
   | { kind: 'pc' | 'summary'; name: string; species: string; level: number | null; nature: string; ability: string; moves: string[]; types: PokemonType[]; colors: number[] | null }
   | { kind: 'wild' }
   | { kind: 'party'; party: { name: string; level: number | null }[] };
@@ -32,9 +32,11 @@ export interface ReadMon {
   nature?: string;
   ability?: string;
   moves: string[];
+  /** golpes que dá para usar agora, lidos do menu da batalha */
+  usable?: string[];
   side: 'foe' | 'mine' | 'wild';
 }
-export interface Reading { kind: SceneKind; mons: ReadMon[]; /** leu o nível, mas não o nome (ou o jogo mostra "???") */ hidden?: boolean }
+export interface Reading { kind: SceneKind; mons: ReadMon[]; /** leu o nível, mas não o nome (ou o jogo mostra "???") */ hidden?: boolean; hp?: { foe: number | null; mine: number | null } }
 export type FormColors = Record<string, Record<string, number[]>>;
 
 const NATURE_PT: Record<string, string> = {
@@ -120,6 +122,16 @@ function details(p: PokemonDetail, form: string, raw: { nature?: string; ability
   };
 }
 
+/** Golpe do menu: o nome lido tem de bater com um golpe do tipo que a cor do quadro mostra. */
+export function menuMove(m: { text: string; type: PokemonType }, known: Iterable<string>, db: BrainDb): string | undefined {
+  const names = (ids: string[]) => ids.filter((id) => db.moves[id]).map((id): [string, string[]] => [id, [db.moves[id][0], db.moves[id][8] || id]]);
+  const typed = (ids: string[]) => ids.filter((id) => db.moves[id]?.[1] === m.type), all = Object.keys(db.moves);
+  // o servidor pode ensinar golpes de fora da lista, e alguns mudam de tipo na luta
+  // em negrito o A vira "fi", e a borda do quadro vira um risco no fim
+  const text = m.text.replace(/\s+[1lI|]$/, '').replace(/\bfi(?=[a-z])/g, 'A');
+  return closest(text, names(typed([...known]))) || closest(text, names(typed(all)), 0.25) || closest(text, names(all), 0.12);
+}
+
 interface Ctx { dex: DexIndexItem[]; db: BrainDb; idx: NameIndex; load: (id: number) => Promise<PokemonDetail | null>; palettes?: FormColors; /** retratos e apelidos já vistos; a leitura também ensina */ known?: Known; /** avisa que `known` mudou */ learned?: () => void; level?: (id: number) => number | undefined }
 
 /** Nome do tipo escrito na tela (resumo do Switch, DS etc.). */
@@ -196,7 +208,16 @@ export async function understand(scene: RawScene | null | undefined, words: OcrW
         if (k && exact && m?.side === side && m.sure && learnFace(face, { id: m.id, form: m.form }, k)) c.learned?.();
       }
     }
-    return { kind: 'battle', mons };
+    const me = mons.find((m) => m.side === 'mine'), p = me && scene.moves?.length ? await c.load(me.id) : null;
+    if (me && p) {
+      const learns = [...learnset(variantOf(p, me.form)).keys(), ...learnset(variantOf(p)).keys()];
+      const list = scene.moves!.map((m) => ({ id: menuMove(m, learns, c.db), out: m.out }));
+      me.usable = list.filter((m) => m.id && !m.out).map((m) => m.id!);
+      // menu incompleto (golpe bloqueado) não serve para guardar na Box
+      const ids = new Set(list.map((m) => m.id));
+      if (ids.size === 4 && !ids.has(undefined)) me.moves = [...ids] as string[];
+    }
+    return { kind: 'battle', mons, hp: scene.hp };
   }
 
   const text = words.map((w) => w.text).join(' ');

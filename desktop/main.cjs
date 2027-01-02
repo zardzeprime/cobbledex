@@ -258,6 +258,17 @@ function endFight() {
   watcher.forget();
   broadcast('game', { type: 'battle-end' });
 }
+/** Menu de golpes aberto: lê uma vez, e avisa de novo a cada turno com a vida atual. */
+async function menu(img, bars) {
+  const tiles = bars.foe && fight.said && lastScan?.scene?.kind === 'battle' ? plates.findMoves(img, bars) : null;
+  if (!tiles) { fight.menu = false; return; }
+  const ink = plates.moveInk(img, tiles), same = plates.sameMoves(fight.ink, ink);
+  if (same && fight.menu) return;
+  if (!same) { fight.moves = (await ocr.readAll(img, { tiles })).moves; fight.ink = ink; }
+  fight.menu = true;
+  lastScan = { ...lastScan, at: Date.now(), auto: true, scene: { ...lastScan.scene, hp: { foe: bars.foe.hp, mine: bars.ally?.hp ?? null }, moves: fight.moves } };
+  broadcast('scan', lastScan);
+}
 /** Uma olhada na tela. Devolve em quanto tempo olhar de novo. */
 async function follow() {
   const shot = scanning ? null : await capture();
@@ -286,6 +297,7 @@ async function follow() {
     } else if (++fight.down === 2) broadcast('game', { type: 'down' });
     const hp = `${bars.foe?.hp} ${bars.ally?.hp}`;
     if (bars.foe && hp !== fight.hp) { fight.hp = hp; broadcast('game', { type: 'hp', foe: bars.foe.hp, mine: bars.ally?.hp ?? null }); }
+    if (!fight.down) await menu(img, bars);
     return fight.down ? SURE : FIGHT;
   }
   if (fight) {

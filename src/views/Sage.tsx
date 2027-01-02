@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { duel } from '../brain/battle';
 import { HELD_ITEMS_CATALOG } from '../data/itemsCatalog';
-import { COMMON, Sage, emptyJournal, itemUse, type Ally, type Mine, type GameEvent, type Journal, type Moment } from '../brain/sage';
+import { COMMON, Sage, emptyJournal, itemUse, type Ally, type BestMove, type Mine, type GameEvent, type Journal, type Moment } from '../brain/sage';
 import { potentialOf } from '../brain/potential';
 import { findCounters, memberFor, type Pick } from '../brain/team';
+import { adviseMove } from '../brain/advice';
+import { fieldFighter } from './fighter';
 import { learnset, toId, variantOf } from '../brain/builds';
 import type { Reading } from '../brain/reading';
 import { loadPokemonDetail } from '../data/dataStore';
@@ -113,6 +115,8 @@ export function useSage(reading: Reading | null, cfg: DesktopConfig | null): str
   const on = !!cfg?.sage;
   /** seus Pokémon que já apareceram nesta luta */
   const seen = useRef(new Map<number, Pick>());
+  /** golpes que o menu já mostrou, por Pokémon; e o último conselho dado */
+  const kit = useRef(new Map<string, string[]>()), told = useRef(''), chain = useRef(Promise.resolve());
 
   /** assunto da última fala, e a luta a que ela pertence: o que ficou para trás não é dito */
   const topic = useRef(''), round = useRef(0);
@@ -132,7 +136,7 @@ export function useSage(reading: Reading | null, cfg: DesktopConfig | null): str
     if (!line) return;
     setText(line);
     const now2 = !['idle', 'defeat', 'stored', 'item', 'fled'].includes(m.t);
-    if (now2 || !talking()) topic.current = m.t === 'low' ? 'battle' : m.t;
+    if (now2 || !talking()) topic.current = m.t === 'low' || m.t === 'move' ? 'battle' : m.t;
     speak(line, c, now2);
   }, [sage]);
 
@@ -151,20 +155,31 @@ export function useSage(reading: Reading | null, cfg: DesktopConfig | null): str
     if (!p) return;
     const battle = reading.kind === 'battle', me = battle ? reading.mons.find((x) => x.side === 'mine') : undefined;
     if (me) seen.current.set(me.id, { pokemonId: me.id, form: me.form });
+    const kitKey = me ? `${me.id}|${me.form}|${me.level}` : '';
+    if (me?.usable?.length) kit.current.set(kitKey, me.usable);
+    const moves = me && kit.current.get(kitKey), hpPct = battle && reading.hp?.foe ? Math.round(reading.hp.foe * 100) : undefined;
     const news = battle ? sage.field(String(m.id), me ? String(me.id) : '') : sage.newWild(`${m.id}:${m.level || ''}`) ? 'new' : null;
-    if (!news) return;
+    if (!news && !(battle && me?.usable?.length)) return;
     const mine0 = round.current, again = battle && news === 'new' && sage.again(String(m.id), me ? String(me.id) : '');
-    void (async () => {
+    // uma de cada vez: o conselho do golpe nunca é atropelado pela apresentação da luta
+    chain.current = chain.current.then(async () => {
+      if (battle && round.current !== mine0) return;
       const detail = await loadPokemonDetail(m.id);
       if (!detail) return;
       const v = variantOf(detail, m.form), name = m.sure && m.form !== 'base' ? `${m.name} ${v.label}` : m.name;
       if (battle) {
         const level = m.level || 50, foe = await memberFor({ pokemonId: m.id, form: m.form }, a.db, level);
-        const own = me && (await memberFor({ pokemonId: me.id, form: me.form }, a.db, me.level || level, a.levelCap));
+        const real = me && moves ? await fieldFighter(me, moves, a.team.slots, a.db, level) : null;
+        const own = real ? { fighter: real } : me && (await memberFor({ pokemonId: me.id, form: me.form }, a.db, me.level || level, a.levelCap));
+        let best: BestMove | undefined;
         let mine: Mine | undefined, ally: Ally | undefined;
         if (foe && own) {
           const d = duel(own.fighter, foe.fighter, a.db);
-          mine = { name: own.fighter.name, types: own.fighter.types, score: d.score, faster: d.faster, level: me!.level };
+          if (real) {
+            const adv = adviseMove(real, foe.fighter, moves!, a.db, { hpPct, faster: d.faster }), say = (x: string) => moveName(a.db, x, a.settings.lang);
+            best = { name: adv.best ? say(adv.best.move) : '', hits: adv.best?.hits ?? 99, weak: adv.weak, none: adv.rows.filter((r) => r.none).map((r) => say(r.move)) };
+          }
+          mine = { name: own.fighter.name, types: own.fighter.types, score: d.score, faster: d.faster, level: me!.level, best };
           // o time salvo só vale se quem está em campo é dele; em luta com time sorteado, só quem já apareceu
           const team: Pick[] = a.team.slots.filter((x) => !!x).map((x) => ({ pokemonId: x!.pokemonId, form: x!.variantKey })), sure = team.some((x) => x.pokemonId === me!.id);
           const bench = (sure ? team : [...seen.current.values()]).filter((x) => x.pokemonId !== me!.id);
@@ -172,6 +187,10 @@ export function useSage(reading: Reading | null, cfg: DesktopConfig | null): str
           if (c && c.score >= Math.max(55, d.score + 12)) ally = { name: c.name, move: c.move && moveName(a.db, c.move, a.settings.lang), min: c.min, sure };
         }
         if (round.current !== mine0) return; // acabou enquanto eu pensava
+        // o menu reabre a cada turno: só fala de novo se o conselho mudou
+        const key = best ? `${m.id}|${me!.id}|${best.weak ? '-' : best.name}|${best.hits <= 1}` : '', had = told.current;
+        if (best) told.current = key;
+        if (!news) { if (best && key !== had) tell({ t: 'move', best, foe: name, ally: best.weak ? ally : undefined }); return; }
         tell({ t: 'battle', again, p, name, types: v.types, level: m.level, mine, ally, news: news === 'new' ? undefined : news });
         return;
       }
@@ -180,7 +199,7 @@ export function useSage(reading: Reading | null, cfg: DesktopConfig | null): str
         t: 'wild', p, name, types: v.types, level: m.level, grade: pot?.grade, becomes: pot && pot.final.id !== m.id ? pot.final.name : undefined,
         owned: a.box.some((b) => b.pokemonId === m.id), caught: load<Journal>('sage', emptyJournal()).by?.[m.id] || 0
       });
-    })().catch((e) => console.error(e));
+    }).catch((e) => console.error(e));
   }, [reading, on, sage, tell]);
 
   // o que o registro do jogo conta
@@ -194,7 +213,9 @@ export function useSage(reading: Reading | null, cfg: DesktopConfig | null): str
     const over = e.type === 'battle-end' || e.type === 'match' || e.type === 'fled' || e.type === 'lost';
     const cut = over || e.type === 'down' || e.type === 'capture' || e.type === 'defeat' ? stale() : false;
     if (e.type === 'capture' || e.type === 'defeat') { save('sage', j); sage.battleOver(false); }
-    if (over) { sage.battleOver(e.type === 'battle-end'); seen.current.clear(); }
+    if (over) { sage.battleOver(e.type === 'battle-end'); seen.current.clear(); told.current = ''; }
+    // time sorteado: a mesma espécie pode voltar com outros golpes
+    if (e.type === 'match') kit.current.clear();
     void (async () => {
       if (e.type === 'capture') tell({ t: 'capture', p, detail: p && (await loadPokemonDetail(p.id)), combo: e.combo || 0, count, total: j.total });
       else if (e.type === 'stored') tell({ t: 'stored', name: e.name });

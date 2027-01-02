@@ -5,10 +5,12 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { emptyKnown, faceDiff, learnFace, learnNick, whoseFace } from '../src/brain/known';
 import { buildNameIndex, spotPokemon, type OcrWord } from '../src/brain/screen';
-import { understand, type RawScene } from '../src/brain/reading';
+import { menuMove, understand, type RawScene } from '../src/brain/reading';
+import { adviseMove } from '../src/brain/advice';
+import { memberFor } from '../src/brain/team';
 import { Sage, itemUse } from '../src/brain/sage';
 import { loadPokemonDetail } from '../src/data/dataStore';
-import type { DexIndexItem } from '../src/types/pokemon';
+import type { DexIndexItem, PokemonType } from '../src/types/pokemon';
 import type { BrainDb } from '../src/brain/builds';
 
 const need = createRequire(import.meta.url);
@@ -139,5 +141,57 @@ describe('reação ao que acontece', () => {
     const s = new Sage(() => 0, () => 0);
     expect(s.say({ t: 'item', how: 'found', n: 2, name: 'Love Ball', info: itemUse('Love Ball') })).toMatch(/^Item encontrado: 2 Love Ball\. Rende mais/);
     expect(new Sage().say({ t: 'item', how: 'bought', n: 1, name: 'Qualquer' })).toBeNull();
+  });
+});
+
+describe('golpes do menu da batalha', () => {
+  const read = async (f: string, g: number, dy: number) => {
+    const i = life(await img(f), g, dy, 0.6, 1), t = plates.findMoves(i, plates.find(i));
+    return { i, t, moves: (await ocr.readAll(i, { tiles: t })).moves as { text: string; type: PokemonType; out: boolean }[] };
+  };
+  it('lê os quatro, em janela ou tela cheia, com mouse em cima e sem PP', async () => {
+    const a = await read('golpes-janela.png', 2, 27);
+    expect(a.moves.map((m) => [menuMove(m, [], db), m.out])).toEqual([['scald', false], ['psyshock', false], ['slackoff', false], ['flamethrower', true]]);
+    expect((await read('golpes-kanto.png', 2, 0)).moves.map((m) => menuMove(m, [], db))).toEqual(['earthquake', 'dragonclaw', 'stoneedge', 'bodyslam']);
+  });
+  it('golpe bloqueado fica de fora, e em português também lê', async () => {
+    expect((await read('golpes-pt.png', 3, 0)).moves.map((m) => menuMove(m, [], db))).toEqual(['thunderbolt', 'darkpulse', 'moonblast']);
+  });
+  it('não vê menu onde não há, e percebe que os golpes mudaram', async () => {
+    for (const [f, g, dy] of BAT) { const i = life(await img(f), g, dy, 1, 1); expect(plates.findMoves(i, plates.find(i)), f).toBeNull(); }
+    const { i, t } = await read('golpes-kanto.png', 2, 0), ink = plates.moveInk(i, t);
+    expect(plates.sameMoves(ink, plates.moveInk(i, t))).toBe(true);
+    const o = await read('golpes-janela.png', 2, 27);
+    expect(plates.sameMoves(ink, plates.moveInk(o.i, o.t))).toBe(false);
+    expect(plates.sameMoves(undefined, ink)).toBe(false);
+  });
+  it('entrega os golpes ao Pokémon da pessoa; menu incompleto não vira build', async () => {
+    const see = async (f: string, g: number, dy: number, keep = 4) => { const i = life(await img(f), g, dy, 0.6, 1), r = await ocr.readAll(i); r.scene.moves = r.scene.moves.slice(0, keep); return (await understand(r.scene, r.words, spotPokemon(r.words, idx), { dex, db, idx, load: loadPokemonDetail })); };
+    const r = await see('golpes-kanto.png', 2, 0), me = r.mons.find((m) => m.side === 'mine')!;
+    expect(r.hp?.foe).toBeCloseTo(0.6, 1);
+    expect(me.moves).toEqual(['earthquake', 'dragonclaw', 'stoneedge', 'bodyslam']);
+    expect(r.mons.find((m) => m.side === 'foe')!.usable).toBeUndefined();
+    const part = (await see('golpes-kanto.png', 2, 0, 3)).mons.find((m) => m.side === 'mine')!;
+    expect([part.usable!.length, part.moves]).toEqual([3, []]);
+    expect((await see('golpes-janela.png', 2, 27)).mons.find((m) => m.side === 'mine')!.usable).toEqual(['scald', 'psyshock', 'slackoff']);
+  });
+  it('escolhe o golpe certo e sabe o que não faz efeito', async () => {
+    const who = async (id: number) => ({ ...(await memberFor({ pokemonId: id, form: 'base' }, db))!.fighter, item: '' });
+    const chomp = await who(445), nine = await who(38), zard = await who(6), moves = ['earthquake', 'dragonclaw', 'stoneedge', 'swordsdance'];
+    expect(adviseMove(chomp, nine, moves, db).best!.move).toBe('earthquake');
+    const z = adviseMove(chomp, zard, moves, db);
+    expect(z.best!.move).toBe('stoneedge');
+    expect(z.rows.filter((r) => r.none).map((r) => r.move)).toEqual(['earthquake']);
+    expect(z.rows.find((r) => r.move === 'swordsdance')!.status).toBe(true);
+    // quase caído: o golpe que sempre acerta ganha do mais forte que pode errar
+    expect(adviseMove(chomp, zard, moves, db, { hpPct: 8 }).best!.move).toBe('dragonclaw');
+    expect(adviseMove(chomp, nine, ['swordsdance'], db)).toMatchObject({ best: null, weak: true });
+  });
+  it('a fala diz o golpe', () => {
+    const s = new Sage(() => 0, () => 0);
+    expect(s.say({ t: 'move', foe: 'Charizard', best: { name: 'Stone Edge', hits: 1, weak: false, none: ['Earthquake'] } })).toBe('Use Stone Edge. Deve derrubar. Earthquake não faz efeito.');
+    const p = dex.find((x) => x.id === 6)!, again = s.say({ t: 'battle', p, name: 'Charizard', types: p.types, level: 50, again: true, mine: { name: 'Garchomp', types: ['dragon', 'ground'], score: 80, faster: true, best: { name: 'Stone Edge', hits: 1, weak: false, none: [] } } });
+    expect(again).toMatch(/de novo\..*Stone Edge/);
+    expect(s.say({ t: 'move', foe: 'X', best: { name: '', hits: 99, weak: true, none: [] }, ally: { name: 'Slowbro', move: '', min: 0, sure: true } })).toBe('Nenhum golpe seu causa dano de verdade nele. Considere trocar por Slowbro.');
   });
 });
