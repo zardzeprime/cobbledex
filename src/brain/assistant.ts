@@ -3,6 +3,7 @@ import { HELD_ITEMS_CATALOG, type HeldItemInfo } from '../data/itemsCatalog';
 import { ALL_TYPES, TYPE_META, computeDefenseMatchups } from '../data/typesChart';
 import type { DexIndexItem, PokemonDetail, PokemonType } from '../types/pokemon';
 import { duel, type Fighter, type Matchup } from './battle';
+import { FORMATS, formatIn, ruleFor, type FormatKey } from './formats';
 import { bestIdea, bestSlot, opine, type Opinion } from './debate';
 import { evText, getBuilds, learnset, toId, variantOf, type BrainDb, type Build } from './builds';
 import { isCobblemon } from '../data/game';
@@ -15,7 +16,7 @@ export type Block =
   | { t: 'text'; text: string }
   | { t: 'build'; pokemon: PokemonDetail; form: string; builds: Build[] }
   | { t: 'counters'; target: string; slug: string; id: number; from: 'box' | 'dex'; list: Counter[] }
-  | { t: 'team'; plan: TeamPlan; from: 'box' | 'dex'; mono?: PokemonType; game?: GamePlan; carry?: { pokemonId: number; form: string } }
+  | { t: 'team'; plan: TeamPlan; from: 'box' | 'dex'; mono?: PokemonType; format?: FormatKey; game?: GamePlan; carry?: { pokemonId: number; form: string } }
   | { t: 'spawn'; pokemon: PokemonDetail }
   | { t: 'evo'; pokemon: PokemonDetail }
   | { t: 'weak'; id: number; name: string; slug: string; types: PokemonType[]; ability?: string }
@@ -150,7 +151,15 @@ export async function respond(text: string, ctx: Ctx, onProgress?: (s: string) =
   const mono = has(q, /\b(mono|monotype|monotipo|monotipe)\b/);
   const wantsMate = has(q, /\b(combin\w*|sinergia|parceir\w*|dupla|junto)\b/);
   const wantsCarry = has(q, /\b(hyper ?carry|hipercarry|carry|carrega\w*|carregar|em volta|em torno|power ?up)\b/);
-  const wantsTeam = mono || wantsCarry || has(q, /\b(time|equipe|team|squad|sexteto)\b/);
+  const format = isCobblemon ? formatIn(text, q) : undefined, law = format ? await ruleFor(format) : undefined;
+  // "garchomp pode em NU?"
+  if (law && first && !has(q, /\b(time|equipe|team|monta\w*)\b/)) {
+    const k = law.slugOf(first.p.id, first.form), why = k ? law.barred(k) : 'não entra', r = law.rank(k), lower = (['ou', 'uu', 'ru', 'nu', 'pu', 'zu'] as FormatKey[]), t = law.tier(k);
+    const use = r !== undefined ? ` É o ${r + 1}º mais usado lá.` : '';
+    const fits = why && !law.def.nat ? await Promise.all((['ubers', ...lower] as FormatKey[]).map(async (f) => ((await ruleFor(f)).allows(k) ? FORMATS[f].label : ''))) : [], where = fits.filter(Boolean);
+    return done('formato', [{ t: 'text', text: why ? `${nm} não pode em ${law.label}: ${why}.${where.length ? ` Pode em ${where[where.length - 1]}${where.length > 1 ? ' e nos formatos acima' : ''}.` : ''}` : `${nm} pode jogar ${law.label}${t ? ` (é ${t})` : ''}.${use}` }], why ? [`Monta um time ${law.label}`] : [`Monta um time ${law.label} com ${nm}`, `Build do ${nm}`]);
+  }
+  const wantsTeam = !!law || mono || wantsCarry || has(q, /\b(time|equipe|team|squad|sexteto)\b/);
   const wantsCounter = has(q, /\b(counter|countera|counterar|contra|ganh\w* d[aeo]s?|venc\w+|derrot\w+|responde|par(?:o|ar) [ao]|mat(?:o|ar?) [ao])\b/);
   const mineOnly = has(q, /\b(meu|meus|minha|minhas|box|caixa|tenho)\b/);
 
@@ -217,20 +226,20 @@ export async function respond(text: string, ctx: Ctx, onProgress?: (s: string) =
     const legends = !has(q, /\bsem lendari/) && has(q, /lendari/);
     const climate = CLIMATE.find((c) => c.re.test(q));
     const rule = types[0] || (mono ? first?.p.types[0] : undefined);
-    const pool: Pick[] = !fromDex ? ctx.box : rule ? await monoPool(rule, dex, db, { legendaries: legends }) : dexPool(dex, db, { legendaries: legends });
+    const pool: Pick[] = law ? (fromDex ? law.pool(dex, { type: rule, limit: rule ? 120 : 70 }) : ctx.box.filter((b) => law.allows(law.slugOf(b.pokemonId, b.form)))) : !fromDex ? ctx.box : rule ? await monoPool(rule, dex, db, { legendaries: legends }) : dexPool(dex, db, { legendaries: legends });
     if (wantsCarry) {
-      const wide = !fromDex ? pool : rule ? await monoPool(rule, dex, db, { legendaries: legends, limit: 999 }) : dexPool(dex, db, { legendaries: legends, limit: 999 });
-      const r = await buildCarryTeam(wide, dex, db, { carry: first ? { pokemonId: first.p.id, form: first.form } : undefined, mono: rule, levelCap: ctx.levelCap, onProgress });
+      const wide = !fromDex ? pool : law ? law.pool(dex, { type: rule, limit: 999 }) : rule ? await monoPool(rule, dex, db, { legendaries: legends, limit: 999 }) : dexPool(dex, db, { legendaries: legends, limit: 999 });
+      const r = await buildCarryTeam(wide, dex, db, { carry: first ? { pokemonId: first.p.id, form: first.form } : undefined, mono: rule, rule: law, levelCap: ctx.levelCap, onProgress });
       if (r) {
         const team = r.plan.members.map((m) => m.fighter);
-        const plan = analyzePlan(team, await threatPanel(dex, db), db, 0);
-        return done('carry', [{ t: 'team', plan: r.plan, from: fromDex ? 'dex' : 'box', mono: rule, game: plan || undefined, carry: r.carry.pick }], r.others.slice(0, 3).map((o) => `Hypercarry com ${o.name}`));
+        const plan = analyzePlan(team, await threatPanel(dex, db, law), db, 0);
+        return done('carry', [{ t: 'team', plan: r.plan, from: fromDex ? 'dex' : 'box', mono: rule, format, game: plan || undefined, carry: r.carry.pick }], r.others.slice(0, 3).map((o) => `Hypercarry com ${o.name}`));
       }
     }
     const locked: Pick[] = found.map((f) => ({ pokemonId: f.p.id, form: f.form }));
     const pre: Block[] = [];
     if (climate) {
-      const src = (fromDex ? dexPool(dex, db, { legendaries: legends, limit: 999 }) : ctx.box).filter((k) => !locked.some((l) => l.pokemonId === k.pokemonId));
+      const src = (law ? pool : fromDex ? dexPool(dex, db, { legendaries: legends, limit: 999 }) : ctx.box).filter((k) => !locked.some((l) => l.pokemonId === k.pokemonId));
       const withAb = (abs: string[]) => src.map((k) => ({ ...k, ability: dex.find((p) => p.id === k.pokemonId)?.abilityIds?.find((a) => abs.includes(a)) })).filter((k) => k.ability);
       const setter = withAb(climate.set)[0];
       const abuser = withAb(climate.use).filter((k) => k.pokemonId !== setter?.pokemonId).slice(0, 2);
@@ -238,13 +247,16 @@ export async function respond(text: string, ctx: Ctx, onProgress?: (s: string) =
       else pre.push({ t: 'text', text: `Ninguém ${fromDex ? '' : 'da sua Box '}liga ${climate.name} pela habilidade, então montei o time normal.` });
     }
     onProgress?.('Simulando duelos contra 30 ameaças…');
-    const plan = await buildTeam(pool, locked, dex, db, { levelCap: ctx.levelCap, mono: rule, onProgress: (n) => onProgress?.(`Simulando duelos contra 30 ameaças… ${n}%`) });
+    const barred = law ? locked.filter((l) => !law.allows(law.slugOf(l.pokemonId, l.form))) : [];
+    for (const b of barred) { locked.splice(locked.indexOf(b), 1); pre.push({ t: 'text', text: `${dex.find((p) => p.id === b.pokemonId)?.name}: ${law!.barred(law!.slugOf(b.pokemonId, b.form)) || 'não entra'}. Montei sem ele.` }); }
+    if (law) pre.push({ t: 'text', text: law.def.about });
+    const plan = await buildTeam(pool, locked, dex, db, { levelCap: ctx.levelCap, mono: rule, rule: law, onProgress: (n) => onProgress?.(`Simulando duelos contra 30 ameaças… ${n}%`) });
     const blocks: Block[] = [...pre];
     if (fromDex && mineOnly && !ctx.box.length) blocks.push({ t: 'text', text: 'Sua Box está vazia, então usei a Pokédex inteira (sem lendários). Adicione seus Pokémon na Box para eu montar só com o que você tem.' });
     else if (!fromDex && plan.members.length < 6) blocks.push({ t: 'text', text: `Com o que tem na Box deu para montar ${plan.members.length} de 6.` });
     if (!plan.members.length) return done('time', [{ t: 'text', text: 'Não achei Pokémon suficientes para esse pedido. Tente tirar o filtro de tipo ou adicionar mais na Box.' }], DEFAULT_CHIPS);
-    blocks.push({ t: 'team', plan, from: fromDex ? 'dex' : 'box', mono: rule });
-    return done('time', blocks, fromDex ? ['Time com lendários', 'Time de Water', 'Monta um time com minha box'] : ['Melhor time possível com qualquer Pokémon']);
+    blocks.push({ t: 'team', plan, from: fromDex ? 'dex' : 'box', mono: rule, format });
+    return done('time', blocks, law ? [`${fromDex ? 'Monta um time ' + law.label + ' com minha box' : 'Melhor time ' + law.label + ' possível'}`, 'Monta um time OU', 'Monta um time ZU'].filter((x) => x !== `Monta um time ${law.label}`) : fromDex ? ['Time com lendários', 'Time de Water', 'Monta um time com minha box'] : ['Melhor time possível com qualquer Pokémon']);
   }
 
   if (first && wantsCounter) {

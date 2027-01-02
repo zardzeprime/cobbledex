@@ -1,3 +1,4 @@
+import type { Rule } from './brain/formats';
 import { isCobblemon } from './data/game';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Package, Search, X } from 'lucide-react';
@@ -140,34 +141,42 @@ export function SearchBox({ value, onChange, placeholder, autoFocus, onEnter }: 
 }
 
 /** Seletor de Pokémon com escolha de forma. keepOpen permite adicionar vários seguidos. */
-export function PokemonPicker({ title, onPick, onClose, keepOpen, chosen, only }: {
-  title: string; onPick: (id: number, form: string) => void; onClose: () => void; keepOpen?: boolean; chosen?: Set<number>; /** monotype */ only?: PokemonType;
+export function PokemonPicker({ title, onPick, onClose, keepOpen, chosen, only, rule }: {
+  title: string; onPick: (id: number, form: string) => void; onClose: () => void; keepOpen?: boolean; chosen?: Set<number>; /** monotype */ only?: PokemonType; /** formato: só quem pode, com a tier ao lado */ rule?: Rule | null;
 }) {
   const { dex } = useApp();
   const [q, setQ] = useState('');
-  const list = useMemo(() => searchDex(only ? dex.filter((p) => (p.allTypes || p.types).includes(only)) : dex, q, 40), [dex, q, only]);
+  const can = (id: number, form: string) => !rule || rule.allows(rule.slugOf(id, form));
+  const list = useMemo(() => {
+    const all = dex.filter((p) => (!only || (p.allTypes || p.types).includes(only)) && (!rule || ['base', ...(p.formList || []).map(([k]) => k)].some((k) => rule.allows(rule.slugOf(p.id, k)))));
+    // sem busca, quem mais aparece no formato vem primeiro
+    const r = (p: DexIndexItem) => Math.min(...['base', ...(p.formList || []).map(([k]) => k)].map((k) => (rule && can(p.id, k) ? rule.rank(rule.slugOf(p.id, k)) : undefined) ?? 999));
+    return searchDex(rule && !q.trim() ? all.map((p) => [p, r(p)] as const).sort((a, b) => a[1] - b[1]).map(([p]) => p) : all, q, 40);
+  }, [dex, q, only, rule]);
+  const out = useMemo(() => (rule && q.trim() && !list.length ? searchDex(dex, q, 1)[0] : undefined), [rule, q, list, dex]);
   const pick = (p: DexIndexItem, form = 'base') => { onPick(p.id, form); if (!keepOpen) onClose(); else setQ(''); };
   return (
     <Modal title={title} onClose={onClose}>
       <SearchBox value={q} onChange={setQ} placeholder="Nome, número ou tipo" autoFocus onEnter={() => list[0] && pick(list[0])} />
       <ul className="picklist">
         {list.map((p) => {
-          const forms = (p.formList || []).filter(([id, n]) => /^(mega|alola|galar|hisui|paldea|primal)/.test(id) && !/bias|totem/i.test(id + n));
+          const forms = (p.formList || []).filter(([id, n]) => (rule ? !/gmax/.test(id) && rule.slugOf(p.id, id) !== rule.slugOf(p.id, 'base') && can(p.id, id) : /^(mega|alola|galar|hisui|paldea|primal)/.test(id)) && !/bias|totem/i.test(id + n));
+          const base = can(p.id, 'base');
           return (
             <li key={p.id}>
-              <button type="button" className="pick" onClick={() => pick(p)}>
+              <button type="button" className="pick" disabled={!base} onClick={() => pick(p)}>
                 <Sprite id={p.id} size={44} mode="art" />
-                <span><b>{p.name}</b><small>{dexNum(p.id)}</small></span>
+                <span><b>{p.name}</b><small>{dexNum(p.id)}{rule && ` · ${base ? rule.tier(rule.slugOf(p.id, 'base')) : 'só a forma abaixo'}`}</small></span>
                 <span className="types">{p.types.map((t) => <TypeChip key={t} type={t} small />)}</span>
                 {chosen?.has(p.id) && <small className="ok">já tem</small>}
               </button>
-              {forms.length > 0 && q.trim() && (
+              {forms.length > 0 && (q.trim() || !base || (rule && forms.some(([k]) => rule.rank(rule.slugOf(p.id, k)) !== undefined))) && (
                 <div className="pickforms">{forms.map(([id, n]) => <button key={id} type="button" className="chip" onClick={() => pick(p, id)}>{n}</button>)}</div>
               )}
             </li>
           );
         })}
-        {!list.length && <li className="empty">Nada com esse nome. Confira a grafia ou tente o número.</li>}
+        {!list.length && out && rule ? <li className="empty">{out.name}: {rule.barred(rule.slugOf(out.id, 'base')) || 'não entra aqui'}.</li> : !list.length && <li className="empty">Nada com esse nome. Confira a grafia ou tente o número.</li>}
       </ul>
     </Modal>
   );

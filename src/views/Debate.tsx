@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Minus, Undo2, Volume2, X } from 'lucide-react';
 import { helperFor, opine, spoken, type Helper, type Opinion } from '../brain/debate';
+import { ruleFor } from '../brain/formats';
 import { dexPool, threatPanel } from '../brain/team';
 import { desktop, useApp, type DesktopConfig, type Slot } from '../lib';
 import { fighterOf } from './fighter';
@@ -43,7 +44,8 @@ export function useDebate(): Debate | null {
     let on = true;
     const wait = setTimeout(() => void (async () => {
       const fit = (s: Slot | null) => (s ? fighterOf({ ...s, level: 50 }) : null);
-      const [foes, after, was] = await Promise.all([threatPanel(dex, db), Promise.all(team.slots.map(fit)), fit(old[i])]);
+      const law = team.format ? await ruleFor(team.format) : undefined;
+      const [foes, after, was] = await Promise.all([threatPanel(dex, db, law), Promise.all(team.slots.map(fit)), fit(old[i])]);
       if (!on) return;
       const op = opine(after.map((f, k) => (k === i ? was : f)), after, i, foes, db);
       setD(op && { i, op, helper: null });
@@ -51,12 +53,12 @@ export function useDebate(): Debate | null {
       const c = cfg.current, a = team.slots[i], b = old[i], big = a?.pokemonId !== b?.pokemonId || a?.moves.join() !== b?.moves.join();
       const line = spoken(op);
       if (c?.sage && big && line !== said.current) { said.current = line; speak(line, c); }
-      const mine = box.map((x) => ({ pokemonId: x.pokemonId, form: x.form })), pool = [...mine, ...dexPool(dex, db, { legendaries: false, limit: 60 }).filter((k) => !mine.some((m) => m.pokemonId === k.pokemonId))];
-      const helper = await helperFor(after, i, pool, foes, db, { levelCap, cancelled: () => !on });
+      const mine = box.map((x) => ({ pokemonId: x.pokemonId, form: x.form })), pool = law ? [...mine.filter((k) => law.allows(law.slugOf(k.pokemonId, k.form))), ...law.pool(dex, { limit: 60 }).filter((k) => !mine.some((m) => m.pokemonId === k.pokemonId))] : [...mine, ...dexPool(dex, db, { legendaries: false, limit: 60 }).filter((k) => !mine.some((m) => m.pokemonId === k.pokemonId))];
+      const helper = await helperFor(after, i, pool, foes, db, { levelCap, rule: law, cancelled: () => !on });
       if (on && helper) setD({ i, op, helper });
     })().catch((e) => console.error(e)), 450);
     return () => { on = false; clearTimeout(wait); };
-  }, [team.id, team.slots, box, db, dex, levelCap]);
+  }, [team.id, team.slots, team.format, box, db, dex, levelCap]);
   if (!d) return null;
   return {
     ...d,

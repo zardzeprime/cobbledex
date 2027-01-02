@@ -1,3 +1,4 @@
+import type { FormatsDb } from '../brain/formats';
 import { game, isCobblemon, patchDetail, patchIndex, patchMoves, rememberItems, type GamePatch } from './game';
 import type {
   AbilitiesDatabase,
@@ -147,6 +148,11 @@ let setsPromise: Promise<SetsDatabase> | null = null;
 export function loadSetsDb(): Promise<SetsDatabase> {
   return (setsPromise ??= Promise.all([fetchJsonCached<SetsDatabase>('/data/sets-db.json'), loadPatch()]).then(([s, g]) =>
     g ? { sets: g.sets || s.sets, tiers: g.tiers || s.tiers, stones: game.mega ? s.stones : {} } : s));
+}
+let formatsPromise: Promise<FormatsDb> | null = null;
+/** Tiers, regras e uso de cada formato de liga. Só carrega quando alguém escolhe um. */
+export function loadFormatsDb(): Promise<FormatsDb> {
+  return (formatsPromise ??= fetchJsonCached<FormatsDb>('/data/formats-db.json').catch((e) => { formatsPromise = null; throw e; }));
 }
 let dropsPromise: Promise<DropItem[]> | null = null;
 export function loadDropsDb(): Promise<DropItem[]> {

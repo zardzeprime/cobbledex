@@ -1,21 +1,22 @@
 import { useEffect, useState } from 'react';
 import { analyzePlan, type GamePlan } from '../brain/plan';
 import { threatPanel } from '../brain/team';
+import type { Rule } from '../brain/formats';
 import type { Fighter } from '../brain/battle';
 import { useApp } from '../lib';
 import { Sprite } from '../ui';
 
 /** Calcula o plano fora da renderização: são centenas de contas de dano. */
-export function usePlan(team: Fighter[], carry?: number): GamePlan | null {
+export function usePlan(team: Fighter[], carry?: number, rule?: Rule): GamePlan | null {
   const { dex, db } = useApp();
   const [g, setG] = useState<GamePlan | null>(null);
   useEffect(() => {
     let on = true;
     setG(null);
     if (!team.length) return;
-    void threatPanel(dex, db).then((foes) => setTimeout(() => { if (on) setG(analyzePlan(team, foes, db, carry)); }, 0));
+    void threatPanel(dex, db, rule).then((foes) => setTimeout(() => { if (on) setG(analyzePlan(team, foes, db, carry)); }, 0));
     return () => { on = false; };
-  }, [team, carry, dex, db]);
+  }, [team, carry, dex, db, rule]);
   return g;
 }
 

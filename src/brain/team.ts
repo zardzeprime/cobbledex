@@ -3,6 +3,7 @@ import { ALL_TYPES, computeDefenseMatchups, getAttackMultiplier } from '../data/
 import type { DexIndexItem, PokemonType } from '../types/pokemon';
 import { TIER_SCORE, getBuilds, tierOf, variantOf, type BrainDb, type Build } from './builds';
 import { buildVariantsList } from '../utils/variantHelpers';
+import type { Rule } from './formats';
 import { combosOf, pairScore, readTeam, type TeamRead } from './synergy';
 import { duel, makeFighter, type Fighter } from './battle';
 
@@ -19,20 +20,32 @@ export const THREATS = [
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
-export async function memberFor(pick: Pick, db: BrainDb, level = 50, levelCap?: number, nth = 0): Promise<Omit<Member, 'vs'> | null> {
+export async function memberFor(pick: Pick, db: BrainDb, level = 50, levelCap?: number, nth = 0, rule?: Rule): Promise<Omit<Member, 'vs'> | null> {
   const p = await loadPokemonDetail(pick.pokemonId);
   if (!p) return null;
   const v = variantOf(p, pick.form);
-  const builds = getBuilds(p, v, db, { levelCap });
+  const builds = getBuilds(p, v, db, { levelCap, rule });
   let build: Build | undefined = pick.set || builds[nth];
   if (!build) return null;
   if (!pick.set && pick.ability && v.abilities.some((a) => a.id === pick.ability)) build = builds.find((b) => b.ability === pick.ability) || { ...build, ability: pick.ability };
-  const tier = TIER_SCORE[tierOf(v.showdownSlug, db)] ?? 30 + Math.max(0, v.bst - 400) / 6;
-  return { pick, build, fighter: makeFighter(p, v, build, level), power: tier * 0.6 + Math.min(100, (v.bst - 250) / 4.2) * 0.4 };
+  // dentro de um formato, o que pesa é o quanto ele é usado ali
+  const r = rule?.rank(v.showdownSlug);
+  const tier = rule ? (r !== undefined ? Math.max(50, 96 - r * 0.9) : 30) : TIER_SCORE[tierOf(v.showdownSlug, db)] ?? 30 + Math.max(0, v.bst - 400) / 6;
+  return { pick, build, fighter: makeFighter(p, v, build, level), power: tier * (rule ? 1.1 : 0.6) + Math.min(100, (v.bst - 250) / 4.2) * 0.4 };
 }
 
 let panel: Promise<Fighter[]> | null = null;
-export function threatPanel(dex: DexIndexItem[], db: BrainDb): Promise<Fighter[]> {
+const panels = new Map<string, Promise<Fighter[]>>();
+/** As 30 ameaças da régua; num formato, as 30 mais usadas nele. */
+export function threatPanel(dex: DexIndexItem[], db: BrainDb, rule?: Rule): Promise<Fighter[]> {
+  if (rule) {
+    if (!panels.has(rule.key)) panels.set(rule.key, (async () => {
+      const out: Fighter[] = [];
+      for (const k of rule.common(30).sort((a, b) => a.pokemonId - b.pokemonId)) { const m = await memberFor(k, db, 50, undefined, 0, rule); if (m) out.push(m.fighter); }
+      return out;
+    })());
+    return panels.get(rule.key)!;
+  }
   panel ??= (async () => {
     const bySlug = new Map(dex.map((p) => [p.slug.replace(/-/g, ''), p]));
     const out: Fighter[] = [];
@@ -91,9 +104,9 @@ function teamScore(team: Member[], n: number, db: BrainDb, mono?: PokemonType): 
 /** Monta o melhor time possível a partir de um conjunto de Pokémon (sua Box ou a dex inteira). */
 export async function buildTeam(
   pool: Pick[], locked: Pick[], dex: DexIndexItem[], db: BrainDb,
-  opts: { levelCap?: number; mono?: PokemonType; onProgress?: (pct: number) => void; cancelled?: () => boolean } = {}
+  opts: { levelCap?: number; mono?: PokemonType; rule?: Rule; onProgress?: (pct: number) => void; cancelled?: () => boolean } = {}
 ): Promise<TeamPlan> {
-  const foes = await threatPanel(dex, db);
+  const foes = await threatPanel(dex, db, opts.rule);
   const key = (p: Pick) => `${p.pokemonId}:${p.form}`;
   const lockedKeys = new Set(locked.map(key));
   const all = [...locked, ...pool.filter((p) => !lockedKeys.has(key(p)))].filter((p, i, a) => a.findIndex((q) => key(q) === key(p)) === i);
@@ -103,7 +116,7 @@ export async function buildTeam(
   for (let i = 0; i < order.length; i++) {
     // duas builds por Pokémon: a segunda às vezes combina melhor com o resto
     for (const nth of order[i].set || order[i].ability || order.length > 80 ? [0] : [0, 1]) {
-      const m = await memberFor(order[i], db, 50, opts.levelCap, nth);
+      const m = await memberFor(order[i], db, 50, opts.levelCap, nth, opts.rule);
       if (m && (!opts.mono || order[i].set || m.fighter.types.includes(opts.mono))) cand.push({ ...m, vs: order[i].vs || foes.map((f) => duel(m.fighter, f, db).score) });
     }
     if (performance.now() - last > 40) {

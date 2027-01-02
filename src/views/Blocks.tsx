@@ -1,4 +1,5 @@
 import type { Block } from '../brain/assistant';
+import { FORMATS } from '../brain/formats';
 import type { Counter } from '../brain/team';
 import type { Fighter } from '../brain/battle';
 import type { TeamRead } from '../brain/synergy';
@@ -59,12 +60,12 @@ export function BlockView({ b }: { b: Block }) {
         for (const m of b.plan.members) { const p = await loadPokemonDetail(m.pick.pokemonId); if (p) slots.push(slotFrom(p, m.pick.form, m.build)); }
         while (slots.length < 6) slots.push(null);
         const lead = b.carry ? { style: 'carry' as const, carry: b.carry } : {};
-        if (team.slots.some(Boolean)) { const t = { ...emptyTeam(b.mono ? `Monotype ${getTypeLabel(b.mono)}` : b.from === 'box' ? 'Time da minha Box' : 'Time sugerido'), slots, mono: b.mono, ...lead }; setTeams([...teams, t], t.id); } else patchTeam((t) => ({ ...t, slots, mono: b.mono, ...lead }));
+        if (team.slots.some(Boolean)) { const t = { ...emptyTeam(b.format ? `Time ${FORMATS[b.format].label}` : b.mono ? `Monotype ${getTypeLabel(b.mono)}` : b.from === 'box' ? 'Time da minha Box' : 'Time sugerido'), slots, mono: b.mono, format: b.format, ...lead }; setTeams([...teams, t], t.id); } else patchTeam((t) => ({ ...t, slots, mono: b.mono, format: b.format, ...lead }));
         toast('Time salvo');
         go('/time');
       };
       return (
-        <div className="block"><div className="block-h"><h3>{b.from === 'box' ? 'Time com a sua Box' : 'Time sugerido'}</h3><small className="muted">responde a {b.plan.covered} de {b.plan.total} ameaças comuns</small><span className="spacer" /><button type="button" className="btn primary small" onClick={() => void use()}>Usar este time</button></div>
+        <div className="block"><div className="block-h"><h3>{b.from === 'box' ? 'Time com a sua Box' : 'Time sugerido'}{b.format ? ` em ${FORMATS[b.format].label}` : ''}</h3><small className="muted">responde a {b.plan.covered} de {b.plan.total} ameaças comuns</small><span className="spacer" /><button type="button" className="btn primary small" onClick={() => void use()}>Usar este time</button></div>
           <ul className="planlist">{b.plan.members.map((m, i) => <li key={m.fighter.slug}><Sprite id={m.pick.pokemonId} slug={m.fighter.slug} isBase={m.pick.form === 'base'} size={56} /><div><b>{m.fighter.name}</b><small>{m.build.title}</small>{b.plan.read.members[i].why[0] && <p className="small why1">{b.plan.read.members[i].why[0]}</p>}<div className="row wrap"><ItemTag name={m.build.item} why={m.build.itemWhy} /><span className="muted small">{abilityName(db, m.build.ability, settings.lang)} · {m.build.nature}</span></div><p className="small">{m.build.moves.map((x) => moveName(db, x, settings.lang)).join(', ')}</p></div></li>)}</ul>
           {b.game && <PlanView short team={b.plan.members.map((m) => m.fighter)} g={b.game} />}
           <TeamReadView short team={b.plan.members.map((m) => m.fighter)} read={b.plan.read} />

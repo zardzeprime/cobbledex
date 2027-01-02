@@ -1,6 +1,7 @@
 import type { ActiveVariant, MovesDatabase, AbilitiesDatabase, PokemonDetail, PokemonType } from '../types/pokemon';
 import { ALL_TYPES, TYPE_META, computeDefenseMatchups, getAttackMultiplier } from '../data/typesChart';
 import { game, itemExists } from '../data/game';
+import type { Rule } from './formats';
 import { buildVariantsList } from '../utils/variantHelpers';
 
 export type Six = [number, number, number, number, number, number];
@@ -358,17 +359,22 @@ function planText(mvs: string[], style: Style, item: string, db: BrainDb): strin
 }
 
 /** Devolve 1–4 builds para a variante; a primeira é a recomendada. */
-export function getBuilds(p: PokemonDetail, v: ActiveVariant, db: BrainDb, opts: { levelCap?: number } = {}): Build[] {
+export function getBuilds(p: PokemonDetail, v: ActiveVariant, db: BrainDb, opts: { levelCap?: number; /** formato de liga: só o que ele permite */ rule?: Rule } = {}): Build[] {
+  const { rule } = opts;
+  if (rule) { const r = rule.only(v); if (!r) return []; v = r; }
   const learn = learnset(v, opts.levelCap);
   const baseSlug = toId(p.slug);
   const key = toId(v.showdownSlug);
   const cosmetic = v.key !== 'base' && v.category !== 'mega' && v.category !== 'regional' && v.stats.join() === p.stats.join() && v.types.join() === p.types.join();
-  const raw = db.sets.sets[key] || (v.category === 'gmax' || cosmetic || /bias$|totem$/.test(key) ? db.sets.sets[baseSlug] : undefined) || [];
+  const raw = [...(db.sets.sets[key] || (v.category === 'gmax' || cosmetic || /bias$|totem$/.test(key) ? db.sets.sets[baseSlug] : undefined) || [])];
+  // os sets oficiais do formato vêm antes dos gerais
+  if (rule) raw.unshift(...rule.sets(key));
   const abilityIds = v.abilities.map((a) => a.id);
   const out: Build[] = [];
   const seen = new Set<string>();
 
-  const push = (b: Build) => {
+  const push = (b0: Build) => {
+    const b = rule ? rule.fix(v.showdownSlug, b0) : b0;
     const sig = [...b.moves].sort().join() + b.item;
     const twin = out.some((o) => o.item === b.item && o.moves.filter((m) => b.moves.includes(m)).length >= 3);
     if (b.moves.length && !seen.has(sig) && !twin) { seen.add(sig); out.push(b); }
@@ -424,6 +430,7 @@ export function getBuilds(p: PokemonDetail, v: ActiveVariant, db: BrainDb, opts:
   }
   // Quem bate forte abre com o set ofensivo; suporte vira alternativa.
   if (Math.max(v.stats[1], v.stats[3]) >= 100) out.sort((a, b) => Number(/^(Suporte|Staller)/.test(a.title)) - Number(/^(Suporte|Staller)/.test(b.title)));
+  if (rule?.def.noTera) return out;
   for (const b of out) b.tera = !game.tera ? null : b.tera && TYPE_META[b.tera] ? b.tera : defensiveTera(v.types, b.ability);
   return out;
 }

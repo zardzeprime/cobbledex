@@ -1,3 +1,4 @@
+import type { Rule } from './formats';
 import { game, itemExists } from '../data/game';
 import { loadPokemonDetail } from '../data/dataStore';
 import type { ActiveVariant, DexIndexItem, PokemonDetail, PokemonType } from '../types/pokemon';
@@ -297,9 +298,10 @@ function supportSet(s: Scout, job: Job, db: BrainDb): Build {
  */
 export async function buildCarryTeam(
   pool: Pick[], dex: DexIndexItem[], db: BrainDb,
-  opts: { carry?: Pick; mono?: PokemonType; levelCap?: number; onProgress?: (s: string) => void; cancelled?: () => boolean } = {}
+  opts: { carry?: Pick; mono?: PokemonType; rule?: Rule; levelCap?: number; onProgress?: (s: string) => void; cancelled?: () => boolean } = {}
 ): Promise<CarryPlan | null> {
-  const foes = await threatPanel(dex, db);
+  const foes = await threatPanel(dex, db, opts.rule), { rule } = opts;
+  const lawful = (s: Scout, b: Build) => (rule ? rule.fix(s.v.showdownSlug, b) : b);
   const same = (a: Pick, b: Pick) => a.pokemonId === b.pokemonId && a.form === b.form;
   const all = opts.carry && !pool.some((p) => same(p, opts.carry!)) ? [...pool, opts.carry] : pool;
   const scouts: Scout[] = [];
@@ -308,14 +310,15 @@ export async function buildCarryTeam(
   for (const pick of [...all].sort((a, b) => a.pokemonId - b.pokemonId)) {
     const p = await loadPokemonDetail(pick.pokemonId);
     if (!p) continue;
-    const v = variantOf(p, pick.form);
+    const own = variantOf(p, pick.form), v = rule ? rule.only(own) : own;
+    if (!v) continue;
     if (opts.mono && !v.types.includes(opts.mono)) continue;
     const learn = new Set([...learnset(v, opts.levelCap).keys()].filter((m) => db.moves[m]));
     const env = new Map<Env, string>();
     for (const m of learn) if (ENV_MOVE[m] && !env.has(ENV_MOVE[m])) env.set(ENV_MOVE[m], m);
     for (const a of v.abilities) if (ENV_ABILITY[a.id]) env.set(ENV_ABILITY[a.id], a.id);
     const atk = v.stats[1] * (v.abilities.some((a) => a.id === 'hugepower' || a.id === 'purepower') ? 2 : 1);
-    scouts.push({ pick: { pokemonId: pick.pokemonId, form: pick.form }, p, v, learn, env, off: Math.max(atk, v.stats[3]), tier: TIER_SCORE[tierOf(v.showdownSlug, db)] ?? 30 });
+    scouts.push({ pick: { pokemonId: pick.pokemonId, form: pick.form }, p, v, learn, env, off: Math.max(atk, v.stats[3]), tier: rule ? Math.max(30, 96 - (rule.rank(v.showdownSlug) ?? 99)) : TIER_SCORE[tierOf(v.showdownSlug, db)] ?? 30 });
     if (!(await breathe('Lendo golpes e habilidades…'))) return null;
   }
   const fits = (s: Scout, e: Env) => (ENV_TYPE[e] && s.v.types.includes(ENV_TYPE[e]!) && (!TERRAIN.has(e) || !s.v.types.includes('flying'))) || s.v.abilities.some((a) => (USE_ABILITY[a.id] || []).some((u) => u[0] === e));
@@ -340,7 +343,7 @@ export async function buildCarryTeam(
       const key = `${env}:${su}:${speed === 'room'}`;
       let base = memo.get(key);
       if (!base) {
-        const b = carrySet(s, foes, db, env, su, speed === 'room'), f = makeFighter(s.p, s.v, b);
+        const b = lawful(s, carrySet(s, foes, db, env, su, speed === 'room')), f = makeFighter(s.p, s.v, b);
         memo.set(key, (base = { build: b, f, res: measure(f, foes, db, { env, setup: su }) }));
       }
       const { build, f } = base;
@@ -366,7 +369,7 @@ export async function buildCarryTeam(
     if (!s) return;
     used.add(s.p.id);
     types.push(s.v.types);
-    helpers2.push({ ...s.pick, set: supportSet(s, j, db) });
+    helpers2.push({ ...s.pick, set: lawful(s, supportSet(s, j, db)) });
   };
   let speed = job.speed;
   const has = (s: Scout, m: SpeedMode) => s.learn.has(SPEED_NAME[m][0]);
@@ -390,7 +393,7 @@ export async function buildCarryTeam(
   // o resto do time é escolhido para cobrir justamente o que ele não vence
   const lead: Pick = { ...win.s.pick, set: win.build, vs: win.res.per.map((v) => (v.win ? 85 : 30)) };
   const fill = [...scouts].filter((s) => !used.has(s.p.id)).sort((a, b) => b.tier + b.v.bst / 20 - a.tier - a.v.bst / 20).slice(0, 50).map((s) => s.pick);
-  const plan = await buildTeam(fill, [lead, ...helpers2], dex, db, { levelCap: opts.levelCap, mono: opts.mono, cancelled: opts.cancelled });
+  const plan = await buildTeam(fill, [lead, ...helpers2], dex, db, { levelCap: opts.levelCap, mono: opts.mono, rule, cancelled: opts.cancelled });
   const rank = (id: number) => { const i = [lead, ...helpers2].findIndex((x) => x.pokemonId === id); return i < 0 ? 9 : i; };
   const order = plan.members.map((m, i) => ({ m, r: plan.read.members[i], i })).sort((a, b) => rank(a.m.pick.pokemonId) - rank(b.m.pick.pokemonId));
   const at = new Map(order.map((o, i) => [o.i, i]));

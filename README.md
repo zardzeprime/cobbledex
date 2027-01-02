@@ -12,6 +12,7 @@ Site: https://cobbledex-weld.vercel.app
 - **Como o time joga**: explica por que cada Pokémon está ali, quais habilidades, golpes e itens se combinam, a fraqueza comum e o que falta.
 - **Plano de jogo**: mostra quem carrega o time e calcula, contra 30 ameaças, quanto cada ajuda soma (campo, Speed, boost e barreiras), a ordem de jogada, quem ainda para o carregador e quem do time responde.
 - **Hypercarry**: escolha quem vai carregar, ou deixe o app escolher, e o time é montado em volta: quem liga o campo, quem levanta as barreiras e quem cobre o resto.
+- **Formatos de liga**: escolha Ubers, OU, UU, RU, NU, PU, ZU, LC ou National Dex em Box e Time. O app monta o time com quem é usado de verdade naquele formato, mede contra as 30 ameaças dele e avisa o que não pode: Pokémon, golpe, item ou habilidade. As regras seguem o Pokémon Showdown; a liga do seu servidor pode mudar alguma coisa.
 - **Monotype**: escolha o tipo em Box e Time e o app sugere, completa e confere o time dentro da regra.
 - **Vários jogos**: troque em "Jogando". Mudam os Pokémon, golpes, itens, tabela de tipos e sets. Cada jogo tem sua Box e seus times.
 - **Calculadoras**: dano (`@smogon/calc`), status e IVs, captura (fórmula e bolas copiadas do código do Cobblemon) e tipos.

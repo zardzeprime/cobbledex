@@ -1,3 +1,4 @@
+import type { Rule } from './formats';
 import { ALL_TYPES, TYPE_META, computeDefenseMatchups } from '../data/typesChart';
 import { duel, speedOf, type Fighter, type Matchup } from './battle';
 import { BAD, type BrainDb } from './builds';
@@ -176,7 +177,7 @@ export function bestSlot(f: Fighter, move: string, others: Fighter[], foes: Figh
 
 export interface Helper { pick: Pick; name: string; mate: string; text: string[]; /** com o time cheio, quem sairia */ out?: string; cost?: string }
 /** Alguém que ajude o Pokémon que mudou e mais um do time ao mesmo tempo. */
-export async function helperFor(team: (Fighter | null)[], i: number, pool: Pick[], foes: Fighter[], db: BrainDb, opts: { levelCap?: number; cancelled?: () => boolean } = {}): Promise<Helper | null> {
+export async function helperFor(team: (Fighter | null)[], i: number, pool: Pick[], foes: Fighter[], db: BrainDb, opts: { levelCap?: number; rule?: Rule; cancelled?: () => boolean } = {}): Promise<Helper | null> {
   const me = team[i], others = team.filter((f, k): f is Fighter => !!f && k !== i);
   if (!me || !others.length) return null;
   const ids = new Set([me, ...others].map((f) => f.id));
@@ -185,7 +186,7 @@ export async function helperFor(team: (Fighter | null)[], i: number, pool: Pick[
     if (opts.cancelled?.()) return null;
     if (performance.now() - last > 30) { await new Promise((r) => setTimeout(r, 0)); last = performance.now(); }
     if (ids.has(pick.pokemonId)) continue;
-    const m = await memberFor(pick, db, 50, opts.levelCap);
+    const m = await memberFor(pick, db, 50, opts.levelCap, 0, opts.rule);
     if (!m) continue;
     // só o que ele oferece aos dois, não o que recebe
     const gives = (f: Fighter) => combosOf([m.fighter, f], db).find((c) => c.a === 0 && c.weight >= 2.5);
